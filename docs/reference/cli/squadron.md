@@ -9,9 +9,9 @@ Docker compose for kubernetes
 ### Options
 
 ```
-  -d, --debug          show all output
-  -f, --file strings   specify alternative squadron files (default [squadron.yaml])
-  -h, --help           help for squadron
+  -d, --debug[=true|false]   show all output
+  -f, --file strings         specify alternative squadron files (default [squadron.yaml])
+  -h, --help[=true|false]    help for squadron
 ```
 
 ### SEE ALSO
