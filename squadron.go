@@ -790,9 +790,13 @@ func (sq *Squadron) Diff(ctx context.Context, helmArgs []string, parallel int) (
 				}
 
 				manifest, err := exec.CommandContext(ctx, "helm", "get", "manifest", name, "--namespace", namespace).CombinedOutput()
-				if err != nil && string(bytes.TrimSpace(manifest)) != errHelmReleaseNotFound {
-					spinner.Fail(string(manifest))
-					return err
+				if err != nil {
+					if string(bytes.TrimSpace(manifest)) != errHelmReleaseNotFound {
+						spinner.Fail(string(manifest))
+						return err
+					}
+					// no remote installation yet: diff against an empty manifest
+					manifest = nil
 				}
 
 				cmd := exec.CommandContext(ctx, "helm", "upgrade", name,
