@@ -22,12 +22,6 @@ tmp/
 ## Mise
 !.mise.toml
 
-## VSCode
-!.vscode/
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.default.json
-
 ## Lefthook
 !.lefthook.yaml
 

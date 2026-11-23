@@ -126,6 +126,9 @@ func runTestConfig(t *testing.T, name string, files []string, squadronName strin
 
 	var cwd string
 
+	// snapshots depend on $SHELL (testdata/template); pin it for hermetic runs
+	t.Setenv("SHELL", "/bin/zsh")
+
 	ctx := t.Context()
 	require.NoError(t, util.ValidatePath(".", &cwd))
 

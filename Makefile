@@ -40,19 +40,19 @@ endif
 
 .PHONY: check
 ## Run lint & tests
-check: tidy generate lint.fix test audit
+check: tidy generate actionlint lint.fix test audit
 
 .PHONY: lint
 ## Run linter
 lint:
 	@echo "〉golangci-lint run"
-	@golangci-lint run --max-same-issues 0 --max-issues-per-linter 0
+	@golangci-lint run
 
 .PHONY: lint.fix
 ## Fix lint violations
 lint.fix:
 	@echo "〉golangci-lint run fix"
-	@golangci-lint run --fix --max-same-issues 0 --max-issues-per-linter 0
+	@golangci-lint run --fix
 
 .PHONY: generate
 ## Run go generate
@@ -64,20 +64,20 @@ generate:
 ## Run tests
 test:
 	@echo "〉go test"
-	@GO_TEST_TAGS=-skip go test -v -shuffle=on -tags=safe -coverprofile=coverage.out work
+	@GO_TEST_TAGS=-skip gotestsum -- -tags=safe -shuffle=on -coverprofile=coverage.out work
 
 .PHONY: test.race
 # see https://github.com/pterm/pterm/issues/482
 ## Run go tests with -race
 test.race:
 	@echo "〉go test with -race"
-	@GO_TEST_TAGS=-skip go test -v -shuffle=on -tags=safe -coverprofile=coverage.out -race work
+	@GO_TEST_TAGS=-skip gotestsum -- -tags=safe -shuffle=on -coverprofile=coverage.out -race work
 
 .PHONY: test.update
 ## Run tests
 test.update:
 	@echo "〉go test"
-	@GO_TEST_TAGS=-skip go test -v -shuffle=on -tags=safe -coverprofile=coverage.out -update work
+	@GO_TEST_TAGS=-skip gotestsum -- -tags=safe -shuffle=on -coverprofile=coverage.out -update work
 
 ### Build
 
@@ -114,13 +114,13 @@ tidy:
 ## Show outdated direct dependencies
 outdated:
 	@echo "〉go mod outdated"
-	@GOWORK=off go-mod-upgrade --list
+	@GOWORK=off go-mod-upgrade --list  --cooldown 7d
 
 .PHONY: upgrade
 ## Upgrade direct dependencies
 upgrade:
 	@echo "〉go mod upgrade"
-	@GOWORK=off go-mod-upgrade
+	@GOWORK=off go-mod-upgrade --cooldown 7d
 	@$(MAKE) tidy
 
 ### Documentation
@@ -146,8 +146,13 @@ godocs:
 
 ### Utils
 
+.PHONY: actionlint
+## Run actionlint
+actionlint:
+	@actionlint
+
 .PHONY: help
-# https://patorjk.com/software/taag/#p=display&f=Tmplr&t=Obacht&x=none&v=4&h=4&w=80&we=false
+# https://patorjk.com/software/taag/#p=display&f=Future+Smooth&t=squadron&x=none&v=4&h=4&w=80&we=false
 ## Show help text
 help: g=\033[0;32m
 help: b=\033[0;34m
@@ -155,10 +160,9 @@ help: w=\033[0;90m
 help: e=\033[0m
 help:
 	@echo "$(g)"
-	@echo "        ┓"
-	@echo "┏┏┓┓┏┏┓┏┫┏┓┏┓┏┓"
-	@echo "┛┗┫┗┻┗┻┗┻┛ ┗┛┛┗"
-	@echo "  ┗"
+	@echo "╭─╮╭─╮╷ ╷╭─╮╶┬╮╭─╮╭─╮╭╮╷"
+	@echo "╰─╮│╮││ │├─┤ ││├┬╯│ ││╰┤"
+	@echo "╰─╯╰┴╯╰─╯╵ ╵╶┴╯╵╰╴╰─╯╵ ╵"
 	@echo "with ❤ foomo by bestbytes"
 	@echo "$(e)"
 	@echo "$(b)Usage:$(e)\n  make [task]"
@@ -176,4 +180,3 @@ help:
 		} \
 	}' $(MAKEFILE_LIST)
 	@echo ""
-
