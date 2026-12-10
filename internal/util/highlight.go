@@ -166,7 +166,7 @@ func diffHunkLabel(hunk string) string {
 }
 
 // HighlightDiff colors the lines of a unified diff. The "--- a/<name>" and
-// "+++ b/<name>" file headers are replaced by a single "<name>" title and
+// "+++ b/<name>" file headers are replaced by a single "⎈ 📜 | <name>" title and
 // the "@@ -a,b +c,d @@" hunk headers by a "⋮ line c" marking the skipped
 // lines.
 func HighlightDiff(source string) string {
@@ -177,9 +177,12 @@ func HighlightDiff(source string) string {
 		text := lines[i]
 
 		switch {
-		case strings.HasPrefix(text, "--- ") && i+1 < len(lines) && strings.HasPrefix(lines[i+1], "+++ "):
+		case isDiffHeader(lines, i):
 			i++
-			text = styleDiffHeader.Render(strings.TrimPrefix(lines[i], "+++ b/"))
+			text = ui.AlignRight(
+				styleDiffHeader.Render("⎈")+" 📜 | "+strings.TrimPrefix(lines[i], "+++ b/"),
+				fmt.Sprintf("± %d", diffChanges(lines[i+1:])),
+			)
 			if b.Len() > 0 {
 				text = "\n" + text // separate the units
 			}
@@ -195,4 +198,26 @@ func HighlightDiff(source string) string {
 	}
 
 	return b.String()
+}
+
+// isDiffHeader reports whether lines[i] starts a "--- a/" "+++ b/" file header.
+func isDiffHeader(lines []string, i int) bool {
+	return strings.HasPrefix(lines[i], "--- ") && i+1 < len(lines) && strings.HasPrefix(lines[i+1], "+++ ")
+}
+
+// diffChanges counts the inserted and deleted lines up to the next file header.
+func diffChanges(lines []string) int {
+	var n int
+
+	for i, line := range lines {
+		if isDiffHeader(lines, i) {
+			break
+		}
+
+		if strings.HasPrefix(line, "+") || strings.HasPrefix(line, "-") {
+			n++
+		}
+	}
+
+	return n
 }

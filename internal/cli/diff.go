@@ -39,9 +39,17 @@ func NewDiff(c *viper.Viper) *cobra.Command {
 				return errors.Wrap(err, "failed to update dependencies")
 			}
 
-			out, err := sq.Diff(cmd.Context(), helmArgs, x.GetInt("parallel"), x.GetBool("full"))
+			out, unchanged, err := sq.Diff(cmd.Context(), helmArgs, x.GetInt("parallel"), x.GetBool("full"))
 			if err != nil {
 				return err
+			}
+
+			for _, name := range unchanged {
+				ui.SuccessStat("📜 | "+name, "± 0")
+			}
+
+			if out == "" && !ui.JSON() {
+				return nil
 			}
 
 			return ui.Result(map[string]string{"output": out}, func() string {

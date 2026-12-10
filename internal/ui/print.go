@@ -39,6 +39,34 @@ func Success(msg string) {
 	status(styleSuccess.Render(iconSuccess), msg)
 }
 
+// SuccessStat prints a success line on stderr with stat greyed out and
+// aligned to the right edge of the terminal, like the task stats.
+func SuccessStat(msg, stat string) {
+	slog.Info(msg, "stat", stat)
+
+	icon := styleSuccess.Render(iconSuccess)
+	stat = styleMuted.Render(stat)
+	status(icon, msg+statGap(prefix(icon)+" "+msg, stat)+stat)
+}
+
+// AlignRight appends stat greyed out and aligned to the right edge of the
+// terminal to line, like the task stats.
+func AlignRight(line, stat string) string {
+	stat = styleMuted.Render(stat)
+	return line + statGap(line, stat) + stat
+}
+
+// statGap returns the spaces between line and stat: the stat ends at the
+// terminal edge, or follows after two spaces without terminal.
+func statGap(line, stat string) string {
+	gap := 2
+	if width := terminalWidth(); width > 0 {
+		gap = max(width-lipgloss.Width(line)-lipgloss.Width(stat), gap)
+	}
+
+	return strings.Repeat(" ", gap)
+}
+
 // InfoTable prints one status line per row with aligned columns.
 func InfoTable(rows [][]string) {
 	var widths []int

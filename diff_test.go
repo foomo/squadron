@@ -38,22 +38,22 @@ func TestFormatDiff(t *testing.T) {
 +++ b/demo/frontend
 @@ -2,7 +2,7 @@
  line xx
- line 
+ line
  line x
 -port: 80
 +port: 8080
- line 
+ line
  line x
  line xx
 @@ -12,7 +12,7 @@
- line 
+ line
  line x
  line xx
 -replicas: 1
 +replicas: 2
  line x
  line xx
- line 
+ line
 `, out)
 	})
 
@@ -66,6 +66,12 @@ func TestFormatDiff(t *testing.T) {
 
 	t.Run("no changes", func(t *testing.T) {
 		out, err := squadron.FormatDiff("demo/frontend", before, before, false)
+		require.NoError(t, err)
+		assert.Empty(t, out)
+	})
+
+	t.Run("whitespace only", func(t *testing.T) {
+		out, err := squadron.FormatDiff("demo/frontend", "a: 1\n\n\n---\nb: 2  \n\n", "a: 1\n---\nb: 2\n", false)
 		require.NoError(t, err)
 		assert.Empty(t, out)
 	})

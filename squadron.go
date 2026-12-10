@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/aymanbagabas/go-udiff"
 	"github.com/foomo/squadron/internal/config"
@@ -508,15 +509,23 @@ func (sq *Squadron) RenderSchema(ctx context.Context, baseSchema string) (string
 
 // Diff returns the line diff between the installed and the local manifests.
 // Unless full is set, only the changes and their context lines are returned.
-func (sq *Squadron) Diff(ctx context.Context, helmArgs []string, parallel int, full bool) (string, error) {
+// The sorted names ("squadron/unit") of the units without changes are
+// returned as well.
+func (sq *Squadron) Diff(ctx context.Context, helmArgs []string, parallel int, full bool) (string, []string, error) {
 	var (
-		m   sync.Mutex
-		ret bytes.Buffer
+		m         sync.Mutex
+		ret       bytes.Buffer
+		unchanged []string
 	)
 
-	write := func(b []byte) error {
+	write := func(name string, b []byte) error {
 		m.Lock()
 		defer m.Unlock()
+
+		if len(b) == 0 {
+			unchanged = append(unchanged, name)
+			return nil
+		}
 
 		_, err := ret.Write(b)
 
@@ -610,7 +619,7 @@ func (sq *Squadron) Diff(ctx context.Context, helmArgs []string, parallel int, f
 					return errors.Wrap(err, "failed to diff manifests")
 				}
 
-				if err := write([]byte(res)); err != nil {
+				if err := write(key+"/"+k, []byte(res)); err != nil {
 					spinner.Fail(res)
 					return err
 				}
@@ -625,10 +634,12 @@ func (sq *Squadron) Diff(ctx context.Context, helmArgs []string, parallel int, f
 	})
 
 	if err := wg.Wait(); err != nil {
-		return "", err
+		return "", nil, err
 	}
 
-	return ret.String(), nil
+	slices.Sort(unchanged)
+
+	return ret.String(), unchanged, nil
 }
 
 // diffContextLines is the number of unchanged lines shown around a change.
@@ -636,14 +647,31 @@ const diffContextLines = 3
 
 // formatDiff returns the unified diff between the manifests labeled with
 // name. Unless full is set, only the changes and their context lines are
-// included. An empty string is returned if nothing changed.
+// included. Blank lines and trailing whitespace are ignored. An empty string
+// is returned if nothing changed.
 func formatDiff(name, before, after string, full bool) (string, error) {
+	before, after = trimBlankLines(before), trimBlankLines(after)
+
 	contextLines := diffContextLines
 	if full {
 		contextLines = max(strings.Count(before, "\n"), strings.Count(after, "\n")) + 1
 	}
 
 	return udiff.ToUnified("a/"+name, "b/"+name, before, udiff.Lines(before, after), contextLines)
+}
+
+// trimBlankLines removes trailing whitespace from every line and drops empty
+// lines.
+func trimBlankLines(s string) string {
+	var b strings.Builder
+
+	for line := range strings.SplitSeq(s, "\n") {
+		if line = strings.TrimRightFunc(line, unicode.IsSpace); line != "" {
+			b.WriteString(line + "\n")
+		}
+	}
+
+	return b.String()
 }
 
 // StatusRow is a single helm release status.
