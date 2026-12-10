@@ -310,7 +310,7 @@ func (sq *Squadron) BuildDependencies(ctx context.Context, buildArgs []string, p
 func (sq *Squadron) Bakefile(ctx context.Context) ([]byte, error) {
 	var out []byte
 
-	err := ui.Step("👨‍🍳 | generating bakefile", func() error {
+	err := ui.Step(" 👨‍🍳 | generating bakefile", func() error {
 		var err error
 
 		out, err = sq.bakefile(ctx)
