@@ -76,6 +76,12 @@ func TestFormatDiff(t *testing.T) {
 		assert.Empty(t, out)
 	})
 
+	t.Run("blank line in block scalar", func(t *testing.T) {
+		out, err := squadron.FormatDiff("demo/frontend", "data: |\n  a\n\n  b\n", "data: |\n  a\n  b\n", false)
+		require.NoError(t, err)
+		assert.Equal(t, "--- a/demo/frontend\n+++ b/demo/frontend\n@@ -1,4 +1,3 @@\n data: |\n   a\n-\n   b\n", out)
+	})
+
 	t.Run("new install", func(t *testing.T) {
 		out, err := squadron.FormatDiff("demo/frontend", "", "a: 1\nb: 2\n", false)
 		require.NoError(t, err)

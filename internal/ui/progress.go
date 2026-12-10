@@ -419,14 +419,7 @@ func (t *Task) render(c columns, frame int) string {
 
 	if len(right) > 0 {
 		stats := strings.Join(right, "  ")
-
-		// align the stats to the right edge of the terminal
-		gap := 2
-		if c.width > 0 {
-			gap = max(c.width-lipgloss.Width(line)-lipgloss.Width(stats), gap)
-		}
-
-		line += strings.Repeat(" ", gap) + stats
+		line += statGap(c.width, line, stats) + stats
 	}
 
 	return line

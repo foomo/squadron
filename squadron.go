@@ -647,8 +647,8 @@ const diffContextLines = 3
 
 // formatDiff returns the unified diff between the manifests labeled with
 // name. Unless full is set, only the changes and their context lines are
-// included. Blank lines and trailing whitespace are ignored. An empty string
-// is returned if nothing changed.
+// included. Trailing whitespace and the blank lines around document
+// separators are ignored. An empty string is returned if nothing changed.
 func formatDiff(name, before, after string, full bool) (string, error) {
 	before, after = trimBlankLines(before), trimBlankLines(after)
 
@@ -660,15 +660,34 @@ func formatDiff(name, before, after string, full bool) (string, error) {
 	return udiff.ToUnified("a/"+name, "b/"+name, before, udiff.Lines(before, after), contextLines)
 }
 
-// trimBlankLines removes trailing whitespace from every line and drops empty
-// lines.
+// trimBlankLines removes trailing whitespace from every line and drops the
+// blank lines at the start and end of each "---" separated document. Blank
+// lines within a document are kept, they can be content of a block scalar.
 func trimBlankLines(s string) string {
-	var b strings.Builder
+	var (
+		b     strings.Builder
+		blank int    // blank lines not written yet
+		start = true // no content line since the last separator
+	)
 
 	for line := range strings.SplitSeq(s, "\n") {
-		if line = strings.TrimRightFunc(line, unicode.IsSpace); line != "" {
-			b.WriteString(line + "\n")
+		line = strings.TrimRightFunc(line, unicode.IsSpace)
+
+		switch {
+		case line == "":
+			blank++
+			continue
+		case line == "---":
+			start = true
+		case start:
+			start = false
+		default:
+			b.WriteString(strings.Repeat("\n", blank))
 		}
+
+		blank = 0
+
+		b.WriteString(line + "\n")
 	}
 
 	return b.String()

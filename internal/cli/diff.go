@@ -52,7 +52,7 @@ func NewDiff(c *viper.Viper) *cobra.Command {
 				return nil
 			}
 
-			return ui.Result(map[string]string{"output": out}, func() string {
+			return ui.Result(map[string]any{"output": out, "unchanged": unchanged}, func() string {
 				if x.GetBool("raw") {
 					return out
 				}

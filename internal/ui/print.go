@@ -46,21 +46,14 @@ func SuccessStat(msg, stat string) {
 
 	icon := styleSuccess.Render(iconSuccess)
 	stat = styleMuted.Render(stat)
-	status(icon, msg+statGap(prefix(icon)+" "+msg, stat)+stat)
-}
-
-// AlignRight appends stat greyed out and aligned to the right edge of the
-// terminal to line, like the task stats.
-func AlignRight(line, stat string) string {
-	stat = styleMuted.Render(stat)
-	return line + statGap(line, stat) + stat
+	status(icon, msg+statGap(terminalWidth(), prefix(icon)+" "+msg, stat)+stat)
 }
 
 // statGap returns the spaces between line and stat: the stat ends at the
-// terminal edge, or follows after two spaces without terminal.
-func statGap(line, stat string) string {
+// terminal edge, or follows after two spaces without terminal (width 0).
+func statGap(width int, line, stat string) string {
 	gap := 2
-	if width := terminalWidth(); width > 0 {
+	if width > 0 {
 		gap = max(width-lipgloss.Width(line)-lipgloss.Width(stat), gap)
 	}
 

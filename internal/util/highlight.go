@@ -179,10 +179,9 @@ func HighlightDiff(source string) string {
 		switch {
 		case isDiffHeader(lines, i):
 			i++
-			text = ui.AlignRight(
-				styleDiffHeader.Render("⎈")+" 📜 | "+strings.TrimPrefix(lines[i], "+++ b/"),
-				fmt.Sprintf("± %d", diffChanges(lines[i+1:])),
-			)
+			text = styleDiffHeader.Render("⎈") + " 📜 | " + strings.TrimPrefix(lines[i], "+++ b/") +
+				"  " + styleDiffHunk.Render(fmt.Sprintf("± %d", diffChanges(lines[i+1:])))
+
 			if b.Len() > 0 {
 				text = "\n" + text // separate the units
 			}
