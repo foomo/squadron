@@ -38,6 +38,10 @@ func NewList(c *viper.Viper) *cobra.Command {
 				return errors.Wrap(err, "failed to filter config")
 			}
 
+			if err := sq.RenderConfig(cmd.Context()); err != nil {
+				return errors.Wrap(err, "failed to render config")
+			}
+
 			var list []listSquadron
 
 			_ = sq.Config().Squadrons.Iterate(cmd.Context(), func(ctx context.Context, key string, value config.Map[*config.Unit]) error {
