@@ -147,24 +147,44 @@ func (w *numberWriter) Write(p []byte) (int, error) {
 }
 
 var (
-	styleDiffHeader = lipgloss.NewStyle().Bold(true)
-	styleDiffHunk   = lipgloss.NewStyle().Foreground(lipgloss.Cyan)
+	styleDiffHeader = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Cyan)
+	styleDiffHunk   = lipgloss.NewStyle().Faint(true)
 	styleDiffDelete = lipgloss.NewStyle().Foreground(lipgloss.Red)
 	styleDiffInsert = lipgloss.NewStyle().Foreground(lipgloss.Green)
 )
 
-// HighlightDiff colors the lines of a unified diff.
+// diffHunkLabel turns "@@ -a,b +c,d @@" into "⋮ line c".
+func diffHunkLabel(hunk string) string {
+	for f := range strings.FieldsSeq(hunk) {
+		if after, ok := strings.CutPrefix(f, "+"); ok {
+			start, _, _ := strings.Cut(after, ",")
+			return "⋮ line " + start
+		}
+	}
+
+	return "⋮"
+}
+
+// HighlightDiff colors the lines of a unified diff. The "--- a/<name>" and
+// "+++ b/<name>" file headers are replaced by a single "<name>" title and
+// the "@@ -a,b +c,d @@" hunk headers by a "⋮ line c" marking the skipped
+// lines.
 func HighlightDiff(source string) string {
 	var b strings.Builder
 
-	for l := range strings.Lines(source) {
-		text := strings.TrimSuffix(l, "\n")
+	lines := strings.Split(strings.TrimSuffix(source, "\n"), "\n")
+	for i := 0; i < len(lines); i++ {
+		text := lines[i]
 
 		switch {
-		case strings.HasPrefix(text, "--- "), strings.HasPrefix(text, "+++ "):
-			text = styleDiffHeader.Render(text)
+		case strings.HasPrefix(text, "--- ") && i+1 < len(lines) && strings.HasPrefix(lines[i+1], "+++ "):
+			i++
+			text = styleDiffHeader.Render(strings.TrimPrefix(lines[i], "+++ b/"))
+			if b.Len() > 0 {
+				text = "\n" + text // separate the units
+			}
 		case strings.HasPrefix(text, "@@"):
-			text = styleDiffHunk.Render(text)
+			text = styleDiffHunk.Render(diffHunkLabel(text))
 		case strings.HasPrefix(text, "-"):
 			text = styleDiffDelete.Render(text)
 		case strings.HasPrefix(text, "+"):
