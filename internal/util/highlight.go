@@ -3,12 +3,14 @@ package util
 import (
 	"bytes"
 	"fmt"
+	"strings"
 
-	"github.com/alecthomas/chroma"
-	"github.com/alecthomas/chroma/formatters"
-	"github.com/alecthomas/chroma/lexers"
-	"github.com/alecthomas/chroma/styles"
-	"github.com/pterm/pterm"
+	"charm.land/lipgloss/v2"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
+	"github.com/foomo/squadron/internal/ui"
 )
 
 func Highlight(source string) string {
@@ -40,13 +42,13 @@ func Highlight(source string) string {
 		s = styles.Fallback
 	}
 
-	it, err := l.Tokenise(nil, source)
+	it, err := l.Tokenise(source)
 	if err != nil {
-		pterm.Error.Println(err.Error())
+		ui.Error(err.Error())
 	}
 
 	if err = f.Format(out, s, it); err != nil {
-		pterm.Error.Println(err.Error())
+		ui.Error(err.Error())
 	}
 
 	return out.w.String()
@@ -81,13 +83,13 @@ func HighlightHCL(source string) string {
 		s = styles.Fallback
 	}
 
-	it, err := l.Tokenise(nil, source)
+	it, err := l.Tokenise(source)
 	if err != nil {
-		pterm.Error.Println(err.Error())
+		ui.Error(err.Error())
 	}
 
 	if err = f.Format(out, s, it); err != nil {
-		pterm.Error.Println(err.Error())
+		ui.Error(err.Error())
 	}
 
 	return out.w.String()
@@ -142,4 +144,35 @@ func (w *numberWriter) Write(p []byte) (int, error) {
 	}
 
 	return len(original), nil
+}
+
+var (
+	styleDiffHeader = lipgloss.NewStyle().Bold(true)
+	styleDiffHunk   = lipgloss.NewStyle().Foreground(lipgloss.Cyan)
+	styleDiffDelete = lipgloss.NewStyle().Foreground(lipgloss.Red)
+	styleDiffInsert = lipgloss.NewStyle().Foreground(lipgloss.Green)
+)
+
+// HighlightDiff colors the lines of a unified diff.
+func HighlightDiff(source string) string {
+	var b strings.Builder
+
+	for l := range strings.Lines(source) {
+		text := strings.TrimSuffix(l, "\n")
+
+		switch {
+		case strings.HasPrefix(text, "--- "), strings.HasPrefix(text, "+++ "):
+			text = styleDiffHeader.Render(text)
+		case strings.HasPrefix(text, "@@"):
+			text = styleDiffHunk.Render(text)
+		case strings.HasPrefix(text, "-"):
+			text = styleDiffDelete.Render(text)
+		case strings.HasPrefix(text, "+"):
+			text = styleDiffInsert.Render(text)
+		}
+
+		b.WriteString(text + "\n")
+	}
+
+	return b.String()
 }

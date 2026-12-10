@@ -11,6 +11,7 @@ Docker compose for kubernetes
 ```
   -d, --debug[=true|false]   show all output
   -f, --file strings         specify alternative squadron files (default [squadron.yaml])
+      --format string        output format: text or json (default: json when run by a coding agent, otherwise text)
   -h, --help[=true|false]    help for squadron
 ```
 

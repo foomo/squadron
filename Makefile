@@ -114,13 +114,13 @@ tidy:
 ## Show outdated direct dependencies
 outdated:
 	@echo "〉go mod outdated"
-	@GOWORK=off go-mod-upgrade --list  --cooldown 7d
+	@$(foreach mod,$(GOMODS),(cd $(dir $(mod)) && echo "📂 $(dir $(mod))" && GOWORK=off go-mod-upgrade --cooldown 7d --ignore '^github\.com/foomo/squadron' --no-major --list) &&) true
 
 .PHONY: upgrade
 ## Upgrade direct dependencies
 upgrade:
 	@echo "〉go mod upgrade"
-	@GOWORK=off go-mod-upgrade --cooldown 7d
+	@$(foreach mod,$(GOMODS),(cd $(dir $(mod)) && echo "📂 $(dir $(mod))" && GOWORK=off go-mod-upgrade --cooldown 7d --ignore '^github\.com/foomo/squadron' --no-major) &&) true
 	@$(MAKE) tidy
 
 ### Documentation

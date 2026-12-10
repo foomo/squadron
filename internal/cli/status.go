@@ -1,9 +1,14 @@
 package cli
 
 import (
+	"strconv"
+
+	"charm.land/lipgloss/v2/table"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron/internal/ui"
 
 	"github.com/foomo/squadron"
 )
@@ -29,7 +34,19 @@ func NewStatus(c *viper.Viper) *cobra.Command {
 				return errors.Wrap(err, "failed to filter config")
 			}
 
-			return sq.Status(cmd.Context(), helmArgs, x.GetInt("parallel"))
+			rows, err := sq.Status(cmd.Context(), helmArgs, x.GetInt("parallel"))
+			if err != nil {
+				return err
+			}
+
+			return ui.Result(rows, func() string {
+				t := table.New().Headers("Name", "Revision", "Status", "User", "Branch", "Commit", "Squadron", "Last deployed", "Notes")
+				for _, r := range rows {
+					t.Row(r.Name, strconv.Itoa(r.Revision), r.Status, r.User, r.Branch, r.Commit, r.Squadron, r.LastDeployed, r.Notes)
+				}
+
+				return t.String()
+			})
 		},
 	}
 

@@ -1,10 +1,11 @@
 package cli
 
 import (
-	"github.com/foomo/squadron"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron"
 )
 
 func NewBuild(c *viper.Viper) *cobra.Command {
@@ -41,7 +42,7 @@ func NewBuild(c *viper.Viper) *cobra.Command {
 				}
 			}
 
-			return nil
+			return printResults(sq)
 		},
 	}
 

@@ -19,6 +19,7 @@ squadron diff [SQUADRON] [UNIT...] [flags]
 ### Options
 
 ```
+      --full[=true|false]   show the full manifests instead of only the changed lines
   -h, --help[=true|false]   help for diff
   -n, --namespace string    set the namespace name or template (default, squadron-{{.Squadron}}-{{.Unit}}) (default "default")
       --parallel int        run command in parallel (default 1)
@@ -31,6 +32,7 @@ squadron diff [SQUADRON] [UNIT...] [flags]
 ```
   -d, --debug[=true|false]   show all output
   -f, --file strings         specify alternative squadron files (default [squadron.yaml])
+      --format string        output format: text or json (default: json when run by a coding agent, otherwise text)
 ```
 
 ### SEE ALSO

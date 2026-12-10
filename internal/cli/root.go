@@ -2,16 +2,17 @@ package cli
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"runtime/debug"
 	"strings"
 
 	cowsay "github.com/Code-Hex/Neo-cowsay/v2"
-	"github.com/foomo/squadron/internal/cmd"
-	"github.com/foomo/squadron/internal/util"
-	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron/internal/ui"
+	"github.com/foomo/squadron/internal/util"
 )
 
 var (
@@ -26,8 +27,11 @@ func NewRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-			if viper.GetBool("debug") {
-				pterm.EnableDebugMessages()
+			if err := ui.Setup(ui.Options{
+				Format: viper.GetString("format"),
+				Debug:  viper.GetBool("debug"),
+			}); err != nil {
+				return err
 			}
 
 			if cmd.Name() == "help" || cmd.Name() == "init" || cmd.Name() == "version" {
@@ -42,6 +46,10 @@ func NewRoot() *cobra.Command {
 	flags.BoolP("debug", "d", false, "show all output")
 
 	_ = viper.BindPFlag("debug", root.PersistentFlags().Lookup("debug"))
+
+	flags.String("format", "", "output format: text or json (default: json when run by a coding agent, otherwise text)")
+	_ = viper.BindPFlag("format", flags.Lookup("format"))
+	_ = viper.BindEnv("format", "SQUADRON_FORMAT")
 
 	flags.StringSliceP("file", "f", []string{"squadron.yaml"}, "specify alternative squadron files")
 
@@ -75,7 +83,6 @@ func NewViper(root *cobra.Command) *viper.Viper {
 
 func Execute() {
 	root := NewRoot()
-	l := cmd.NewLogger()
 
 	say := func(msg string) string {
 		if say, cerr := cowsay.Say(msg, cowsay.BallonWidth(80)); cerr == nil {
@@ -89,9 +96,14 @@ func Execute() {
 
 	defer func() {
 		if r := recover(); r != nil {
-			l.Error(say("It's time to panic"))
-			l.Error(fmt.Sprintf("%v", r))
-			l.Error(string(debug.Stack()))
+			slog.Error("panic", "error", r, "stack", string(debug.Stack()))
+
+			if ui.JSON() {
+				_ = ui.Result(map[string]any{"error": fmt.Sprintf("%v", r)}, nil)
+			} else {
+				_, _ = fmt.Fprintln(ui.Stderr, say("It's time to panic"))
+				_, _ = fmt.Fprintf(ui.Stderr, "%v\n%s\n", r, debug.Stack())
+			}
 
 			code = 1
 		}
@@ -100,7 +112,14 @@ func Execute() {
 	}()
 
 	if err := root.Execute(); err != nil {
-		l.Error(util.SprintError(err))
+		if ui.JSON() {
+			slog.Error(err.Error())
+
+			msgs := util.ErrorMessages(err)
+			_ = ui.Result(map[string]any{"error": err.Error(), "causes": msgs}, nil)
+		} else {
+			ui.Error(util.SprintError(err))
+		}
 
 		code = 1
 	}

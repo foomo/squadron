@@ -4,11 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
-
-	"github.com/pterm/pterm"
 )
 
 // LoadMap fetches the JSON schema from a given URL
@@ -19,7 +18,7 @@ func LoadMap(ctx context.Context, url string) (map[string]any, error) {
 	)
 
 	if strings.HasPrefix(url, "http") {
-		pterm.Debug.Printfln("Loading map from %s", url)
+		slog.Debug("loading map", "url", url)
 
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {

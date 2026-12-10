@@ -30,7 +30,11 @@ func NewDown(c *viper.Viper) *cobra.Command {
 				return errors.Wrap(err, "failed to filter config")
 			}
 
-			return sq.Down(cmd.Context(), helmArgs, x.GetInt("parallel"))
+			if err := sq.Down(cmd.Context(), helmArgs, x.GetInt("parallel")); err != nil {
+				return err
+			}
+
+			return printResults(sq)
 		},
 	}
 

@@ -3,12 +3,12 @@ package template
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
 
 	"github.com/pkg/errors"
-	"github.com/pterm/pterm"
 )
 
 func kubeseal(ctx context.Context) func(values ...string) (string, error) {
@@ -50,10 +50,9 @@ func kubeseal(ctx context.Context) func(values ...string) (string, error) {
 
 		res, err := cmd.CombinedOutput()
 		if err != nil {
-			pterm.Debug.Println(cmd.String())
-			pterm.Error.Println(string(res))
+			slog.Debug(cmd.String())
 
-			return "", err
+			return "", errors.Wrap(err, strings.TrimSpace(string(res)))
 		}
 
 		return string(bytes.Trim(bytes.TrimSpace(res), "\n")), nil

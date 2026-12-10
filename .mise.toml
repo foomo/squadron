@@ -7,13 +7,13 @@ actionlint = "1.7.12"
 # https://mise-tools.jdx.dev/tools/bun
 bun = "1.4.5"
 # https://mise-tools.jdx.dev/tools/biome
-biome = "2.6.8"
+biome = "2.6.10"
 # https://mise-tools.jdx.dev/tools/lefthook
-lefthook = "2.2.2"
+lefthook = "2.3.1"
 # https://mise-tools.jdx.dev/tools/golangci-lint
 golangci-lint = "2.15.0"
 # https://mise-tools.jdx.dev/tools/goreleaser
-goreleaser = "2.20.3"
+goreleaser = "2.20.5"
 # https://mise-tools.jdx.dev/tools/gotestsum
 gotestsum = "1.13.0"
 # https://github.com/oligot/go-mod-upgrade/releases

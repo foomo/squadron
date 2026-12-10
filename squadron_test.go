@@ -10,14 +10,12 @@ import (
 	"github.com/foomo/squadron"
 	"github.com/foomo/squadron/internal/testutils"
 	"github.com/foomo/squadron/internal/util"
-	"github.com/pterm/pterm"
 	"github.com/stretchr/testify/require"
 )
 
 func TestConfigSimpleSnapshot(t *testing.T) {
 	testingx.Tags(t, tagx.Short)
 
-	pterm.EnableDebugMessages()
 	t.Setenv("PROJECT_ROOT", ".")
 
 	tests := []struct {

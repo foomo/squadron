@@ -1,14 +1,14 @@
 package cli
 
 import (
-	"os"
+	"fmt"
 
-	"github.com/foomo/squadron"
-	"github.com/foomo/squadron/internal/util"
 	"github.com/pkg/errors"
-	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron"
+	"github.com/foomo/squadron/internal/ui"
 )
 
 func NewSchema(c *viper.Viper) *cobra.Command {
@@ -36,22 +36,15 @@ func NewSchema(c *viper.Viper) *cobra.Command {
 			}
 
 			if output := x.GetString("output"); output != "" {
-				pterm.Info.Printfln("💾 | writing outut to %s", output)
-
-				if err := os.WriteFile(output, []byte(out), 0600); err != nil {
-					return errors.Wrap(err, "failed to write schema")
-				}
-
-				return nil
+				return errors.Wrap(writeOutput(output, []byte(out)), "failed to write schema")
 			}
 
-			if !x.GetBool("raw") {
-				out = util.Highlight(out)
+			if ui.JSON() {
+				_, err := fmt.Fprintln(ui.Stdout, out)
+				return err
 			}
 
-			pterm.Println(out)
-
-			return nil
+			return printOutput(out, x.GetBool("raw"))
 		},
 	}
 
