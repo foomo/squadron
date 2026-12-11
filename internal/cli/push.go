@@ -1,10 +1,11 @@
 package cli
 
 import (
-	"github.com/foomo/squadron"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron"
 )
 
 func NewPush(c *viper.Viper) *cobra.Command {
@@ -47,7 +48,11 @@ func NewPush(c *viper.Viper) *cobra.Command {
 				}
 			}
 
-			return sq.Push(cmd.Context(), x.GetStringSlice("push-args"), x.GetInt("parallel"))
+			if err := sq.Push(cmd.Context(), x.GetStringSlice("push-args"), x.GetInt("parallel")); err != nil {
+				return errors.Wrap(err, "failed to push units")
+			}
+
+			return printResults(sq)
 		},
 	}
 

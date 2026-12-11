@@ -3,7 +3,6 @@
 version: "2"
 
 run:
-  go: "1.26"
   build-tags: [ safe ]
   modules-download-mode: readonly
 
@@ -13,6 +12,7 @@ linters:
     # Project specific linters
     - forbidigo
     - recvcheck
+    - exhaustruct_v5
     - paralleltest
     # Discouraged linters
     - noinlineerr # Disallows inline error handling (`if err := ...; err != nil {`).
@@ -57,6 +57,17 @@ linters:
 
   # https://golangci-lint.run/docs/linters/
   settings:
+    # https://golangci-lint.run/docs/linters/configuration/#forbidigo
+    forbidigo:
+      forbid:
+        # default
+        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
+        - pkg: ^golang.org/x/crypto/openpgp$
+          msg: "If you are required to interoperate with OpenPGP systems and need a maintained package, consider github.com/ProtonMail/go-crypto/openpgp."
+        - pattern: ^errors\.Cause$
+          pkg: ^github.com/pkg/errors$
+          msg: "Use github.com/foomo/go/errors.Cause() or standard library errors.As() or errors.Unwrap() instead."
+      analyze-types: true
     exhaustive:
       default-signifies-exhaustive: true
     goconst:
@@ -91,12 +102,17 @@ linters:
           - unused
           - gosec
     paths:
-      - bin$
-      - tmp$
-      - third_party$
-      - builtin$
-      - examples$
-      - scripts$
+      - (^|/)\..*
+      - (^|/)bin($|/)
+      - (^|/)dist($|/)
+      - (^|/)tmp($|/)
+      - (^|/)docs($|/)
+      - (^|/)devops($|/)
+      - (^|/)vendor($|/)
+      - (^|/)third_party($|/)
+      - (^|/)node_modules($|/)
+
+# https://golangci-lint.run/docs/formatters/
 formatters:
   enable:
     - gofmt

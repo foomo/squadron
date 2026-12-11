@@ -3,13 +3,14 @@ package cli
 import (
 	"os"
 
-	"github.com/foomo/squadron"
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron"
 )
 
 func NewUp(c *viper.Viper) *cobra.Command {
@@ -102,7 +103,11 @@ func NewUp(c *viper.Viper) *cobra.Command {
 				}
 			}
 
-			return sq.Up(cmd.Context(), helmArgs, status, x.GetInt("parallel"))
+			if err := sq.Up(cmd.Context(), helmArgs, status, x.GetInt("parallel")); err != nil {
+				return err
+			}
+
+			return printResults(sq)
 		},
 	}
 	flags := cmd.Flags()

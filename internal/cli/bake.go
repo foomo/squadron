@@ -1,13 +1,11 @@
 package cli
 
 import (
-	"os"
-
-	"github.com/foomo/squadron"
 	"github.com/pkg/errors"
-	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron"
 )
 
 func NewBake(c *viper.Viper) *cobra.Command {
@@ -40,13 +38,7 @@ func NewBake(c *viper.Viper) *cobra.Command {
 			}
 
 			if output := x.GetString("output"); output != "" {
-				pterm.Info.Printfln("💾 | writing output to %s", output)
-
-				if err := os.WriteFile(output, bakefile, 0600); err != nil {
-					return errors.Wrap(err, "failed to write bakefile")
-				}
-
-				return nil
+				return errors.Wrap(writeOutput(output, bakefile), "failed to write bakefile")
 			}
 
 			if err := sq.Bake(cmd.Context(), bakefile, x.GetStringSlice("bake-args")); err != nil {
@@ -59,7 +51,7 @@ func NewBake(c *viper.Viper) *cobra.Command {
 				}
 			}
 
-			return nil
+			return printResults(sq)
 		},
 	}
 

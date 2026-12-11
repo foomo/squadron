@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 
-	ptermx "github.com/foomo/squadron/internal/pterm"
+	"github.com/foomo/squadron/internal/ui"
 	"github.com/pkg/errors"
-	"github.com/pterm/pterm"
 )
 
 type Cmd struct {
@@ -153,7 +153,7 @@ func (c *Cmd) Run(ctx context.Context) (string, error) {
 		cmd.Stdin = c.stdin
 	}
 
-	if value, ok := ptermx.SpinnerFromContext(ctx); ok {
+	if value, ok := ui.TaskFromContext(ctx); ok {
 		c.stdoutWriters = append(c.stdoutWriters, value)
 		c.stderrWriters = append(c.stderrWriters, value)
 	}
@@ -161,7 +161,7 @@ func (c *Cmd) Run(ctx context.Context) (string, error) {
 	cmd.Stdout = io.MultiWriter(append(c.stdoutWriters, &stdout)...)
 	cmd.Stderr = io.MultiWriter(append(c.stderrWriters, &stderr)...)
 
-	pterm.Debug.Println("❯ " + cmd.String())
+	slog.Debug("❯ " + cmd.String())
 
 	err := cmd.Run()
 	if err != nil {
@@ -179,7 +179,7 @@ func (c *Cmd) append(v ...string) {
 	if c.templateData != nil {
 		for i, s := range v {
 			if value, err := RenderTemplateString(s, c.templateData); err != nil {
-				pterm.Fatal.Println("failed to render template", err)
+				panic(errors.Wrap(err, "failed to render template"))
 			} else {
 				v[i] = value
 			}

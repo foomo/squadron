@@ -1,15 +1,15 @@
 package cli
 
 import (
-	"os"
-	"strings"
+	"log/slog"
 
-	"github.com/foomo/squadron"
-	"github.com/foomo/squadron/internal/util"
 	"github.com/pkg/errors"
-	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron"
+	"github.com/foomo/squadron/internal/ui"
+	"github.com/foomo/squadron/internal/util"
 )
 
 func NewConfig(c *viper.Viper) *cobra.Command {
@@ -28,7 +28,7 @@ func NewConfig(c *viper.Viper) *cobra.Command {
 				return errors.Wrap(err, "failed to merge config files")
 			}
 
-			pterm.Debug.Println(strings.Join(append([]string{"provided files"}, files...), "\n└ "))
+			slog.Debug("provided files", "files", files)
 
 			squadronName, unitNames := parseSquadronAndUnitNames(args)
 			if err := sq.FilterConfig(cmd.Context(), squadronName, unitNames, x.GetStringSlice("tags")); err != nil {
@@ -43,17 +43,17 @@ func NewConfig(c *viper.Viper) *cobra.Command {
 
 			out := sq.ConfigYAML()
 
-			switch {
-			case x.GetBool("raw"):
-				pterm.Println(out)
-			case x.GetString("output") != "":
-				pterm.Info.Printfln("💾 | writing outut to %s", x.GetString("output"))
-				return os.WriteFile(x.GetString("output"), []byte(out), 0600)
-			default:
-				pterm.Println(util.Highlight(out))
+			if output := x.GetString("output"); output != "" {
+				return writeOutput(output, []byte(out))
 			}
 
-			return nil
+			return ui.Result(sq.Config(), func() string {
+				if x.GetBool("raw") {
+					return out
+				}
+
+				return util.Highlight(out)
+			})
 		},
 	}
 

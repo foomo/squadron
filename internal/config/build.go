@@ -2,11 +2,11 @@ package config
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 
 	"github.com/foomo/squadron/internal/qflag"
 	"github.com/foomo/squadron/internal/util"
-	"github.com/pterm/pterm"
 	"github.com/spf13/pflag"
 )
 
@@ -140,7 +140,7 @@ func (b *Build) Build(ctx context.Context, squadron, unit string, args []string)
 		return "", err
 	}
 
-	pterm.Debug.Printfln("running docker build for %q", b.Context)
+	slog.Debug("running docker build", "context", b.Context)
 
 	return util.NewDockerCommand().Build(b.Context).
 		TemplateData(map[string]any{"Squadron": squadron, "Unit": unit, "Build": b}).

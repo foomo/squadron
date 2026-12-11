@@ -15,8 +15,8 @@ import (
 
 	"github.com/1Password/connect-sdk-go/connect"
 	"github.com/1Password/connect-sdk-go/onepassword"
+	"github.com/foomo/squadron/internal/ui"
 	"github.com/pkg/errors"
-	"github.com/pterm/pterm"
 )
 
 var (
@@ -203,8 +203,8 @@ func onePasswordInit(ctx context.Context, account string) error {
 
 	// validate executeable
 	if _, err := exec.LookPath("op"); err != nil {
-		pterm.Warning.Println("Your templates includes a call to 1Password, please install it:")
-		pterm.Warning.Println("https://support.1password.com/command-line-getting-started/#set-up-the-command-line-tool")
+		ui.Warn("Your templates includes a call to 1Password, please install it:")
+		ui.Warn("https://support.1password.com/command-line-getting-started/#set-up-the-command-line-tool")
 
 		return errors.Wrap(err, "failed to lookup op")
 	}

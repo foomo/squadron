@@ -3,12 +3,14 @@ package util
 import (
 	"bytes"
 	"fmt"
+	"strings"
 
-	"github.com/alecthomas/chroma"
-	"github.com/alecthomas/chroma/formatters"
-	"github.com/alecthomas/chroma/lexers"
-	"github.com/alecthomas/chroma/styles"
-	"github.com/pterm/pterm"
+	"charm.land/lipgloss/v2"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
+	"github.com/foomo/squadron/internal/ui"
 )
 
 func Highlight(source string) string {
@@ -40,13 +42,13 @@ func Highlight(source string) string {
 		s = styles.Fallback
 	}
 
-	it, err := l.Tokenise(nil, source)
+	it, err := l.Tokenise(source)
 	if err != nil {
-		pterm.Error.Println(err.Error())
+		ui.Error(err.Error())
 	}
 
 	if err = f.Format(out, s, it); err != nil {
-		pterm.Error.Println(err.Error())
+		ui.Error(err.Error())
 	}
 
 	return out.w.String()
@@ -81,13 +83,13 @@ func HighlightHCL(source string) string {
 		s = styles.Fallback
 	}
 
-	it, err := l.Tokenise(nil, source)
+	it, err := l.Tokenise(source)
 	if err != nil {
-		pterm.Error.Println(err.Error())
+		ui.Error(err.Error())
 	}
 
 	if err = f.Format(out, s, it); err != nil {
-		pterm.Error.Println(err.Error())
+		ui.Error(err.Error())
 	}
 
 	return out.w.String()
@@ -142,4 +144,79 @@ func (w *numberWriter) Write(p []byte) (int, error) {
 	}
 
 	return len(original), nil
+}
+
+var (
+	styleDiffHeader = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Cyan)
+	styleDiffHunk   = lipgloss.NewStyle().Faint(true)
+	styleDiffDelete = lipgloss.NewStyle().Foreground(lipgloss.Red)
+	styleDiffInsert = lipgloss.NewStyle().Foreground(lipgloss.Green)
+)
+
+// diffHunkLabel turns "@@ -a,b +c,d @@" into "⋮ line c".
+func diffHunkLabel(hunk string) string {
+	for f := range strings.FieldsSeq(hunk) {
+		if after, ok := strings.CutPrefix(f, "+"); ok {
+			start, _, _ := strings.Cut(after, ",")
+			return "⋮ line " + start
+		}
+	}
+
+	return "⋮"
+}
+
+// HighlightDiff colors the lines of a unified diff. The "--- a/<name>" and
+// "+++ b/<name>" file headers are replaced by a single "⎈ 📜 | <name>" title and
+// the "@@ -a,b +c,d @@" hunk headers by a "⋮ line c" marking the skipped
+// lines.
+func HighlightDiff(source string) string {
+	var b strings.Builder
+
+	lines := strings.Split(strings.TrimSuffix(source, "\n"), "\n")
+	for i := 0; i < len(lines); i++ {
+		text := lines[i]
+
+		switch {
+		case isDiffHeader(lines, i):
+			i++
+			text = styleDiffHeader.Render("⎈") + " 📜 | " + strings.TrimPrefix(lines[i], "+++ b/") +
+				"  " + styleDiffHunk.Render(fmt.Sprintf("± %d", diffChanges(lines[i+1:])))
+
+			if b.Len() > 0 {
+				text = "\n" + text // separate the units
+			}
+		case strings.HasPrefix(text, "@@"):
+			text = styleDiffHunk.Render(diffHunkLabel(text))
+		case strings.HasPrefix(text, "-"):
+			text = styleDiffDelete.Render(text)
+		case strings.HasPrefix(text, "+"):
+			text = styleDiffInsert.Render(text)
+		}
+
+		b.WriteString(text + "\n")
+	}
+
+	return b.String()
+}
+
+// isDiffHeader reports whether lines[i] starts a "--- a/" "+++ b/" file header.
+func isDiffHeader(lines []string, i int) bool {
+	return strings.HasPrefix(lines[i], "--- ") && i+1 < len(lines) && strings.HasPrefix(lines[i+1], "+++ ")
+}
+
+// diffChanges counts the inserted and deleted lines up to the next file header.
+func diffChanges(lines []string) int {
+	var n int
+
+	for i, line := range lines {
+		if isDiffHeader(lines, i) {
+			break
+		}
+
+		if strings.HasPrefix(line, "+") || strings.HasPrefix(line, "-") {
+			n++
+		}
+	}
+
+	return n
 }

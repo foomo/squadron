@@ -3,14 +3,19 @@ package cli
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"charm.land/lipgloss/v2/tree"
+
+	"github.com/pkg/errors"
+	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 
 	"github.com/foomo/squadron"
 	"github.com/foomo/squadron/internal/config"
-	"github.com/pkg/errors"
-	"github.com/pterm/pterm"
-	"github.com/pterm/pterm/putils"
-	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
+	"github.com/foomo/squadron/internal/ui"
 )
 
 func NewList(c *viper.Viper) *cobra.Command {
@@ -33,58 +38,90 @@ func NewList(c *viper.Viper) *cobra.Command {
 				return errors.Wrap(err, "failed to filter config")
 			}
 
-			var list pterm.LeveledList
+			if err := sq.RenderConfig(cmd.Context()); err != nil {
+				return errors.Wrap(err, "failed to render config")
+			}
 
-			// List squadrons
+			var list []listSquadron
+
 			_ = sq.Config().Squadrons.Iterate(cmd.Context(), func(ctx context.Context, key string, value config.Map[*config.Unit]) error {
-				list = append(list, pterm.LeveledListItem{Level: 0, Text: key})
+				item := listSquadron{Name: key}
 
-				return value.Iterate(ctx, func(ctx context.Context, k string, v *config.Unit) error {
-					list = append(list, pterm.LeveledListItem{Level: 1, Text: k})
-					if x.GetBool("with-tags") && len(v.Tags) > 0 {
-						list = append(list, pterm.LeveledListItem{Level: 2, Text: "🏷️: " + v.Tags.SortedString()})
+				err := value.Iterate(ctx, func(ctx context.Context, k string, v *config.Unit) error {
+					unit := listUnit{
+						Name:     k,
+						Tags:     v.Tags.SortedStrings(),
+						Chart:    v.Chart.String(),
+						Priority: v.Priority,
+						Builds:   map[string]listImage{},
+						Bakes:    map[string]listImage{},
+					}
+					for name, build := range v.Builds {
+						unit.Builds[name] = listImage{Tags: build.Tag, Dependencies: build.Dependencies}
 					}
 
-					if x.GetBool("with-charts") && len(v.Chart.String()) > 0 {
-						list = append(list, pterm.LeveledListItem{Level: 2, Text: "📑: " + v.Chart.String()})
+					for name, bake := range v.Bakes {
+						unit.Bakes[name] = listImage{Tags: bake.Tags}
 					}
 
-					if x.GetBool("with-priority") && len(v.Chart.String()) > 0 {
-						list = append(list, pterm.LeveledListItem{Level: 2, Text: fmt.Sprintf("☝️: %d", v.Priority)})
-					}
-
-					if x.GetBool("with-bakes") && len(v.Bakes) > 0 {
-						for name, build := range v.Bakes {
-							list = append(list, pterm.LeveledListItem{Level: 2, Text: "📦: " + name})
-							for _, tag := range build.Tags {
-								list = append(list, pterm.LeveledListItem{Level: 3, Text: tag})
-							}
-						}
-					}
-
-					if x.GetBool("with-builds") && len(v.Builds) > 0 {
-						for name, build := range v.Builds {
-							list = append(list, pterm.LeveledListItem{Level: 2, Text: "📦: " + name})
-
-							list = append(list, pterm.LeveledListItem{Level: 3, Text: build.Tag[0]})
-							for _, dependency := range build.Dependencies {
-								list = append(list, pterm.LeveledListItem{Level: 3, Text: "🗃️: " + dependency})
-							}
-						}
-					}
+					item.Units = append(item.Units, unit)
 
 					return nil
 				})
+
+				list = append(list, item)
+
+				return err
 			})
 
-			if len(list) > 0 {
-				root := putils.TreeFromLeveledList(list)
-				root.Text = "Squadron"
+			return ui.Result(list, func() string {
+				root := tree.Root("Squadron")
 
-				return pterm.DefaultTree.WithRoot(root).Render()
-			}
+				for _, s := range list {
+					st := tree.Root(s.Name)
 
-			return nil
+					for _, u := range s.Units {
+						ut := tree.Root(u.Name)
+
+						if x.GetBool("with-tags") && len(u.Tags) > 0 {
+							ut.Child("🏷️: " + strings.Join(u.Tags, ","))
+						}
+
+						if x.GetBool("with-charts") && u.Chart != "" {
+							ut.Child("📑: " + u.Chart)
+						}
+
+						if x.GetBool("with-priority") && u.Chart != "" {
+							ut.Child(fmt.Sprintf("☝️: %d", u.Priority))
+						}
+
+						if x.GetBool("with-bakes") {
+							for _, name := range slices.Sorted(maps.Keys(u.Bakes)) {
+								ut.Child(tree.Root("📦: " + name).Child(u.Bakes[name].Tags))
+							}
+						}
+
+						if x.GetBool("with-builds") {
+							for _, name := range slices.Sorted(maps.Keys(u.Builds)) {
+								b := u.Builds[name]
+
+								bt := tree.Root("📦: " + name).Child(b.Tags)
+								for _, dependency := range b.Dependencies {
+									bt.Child("🗃️: " + dependency)
+								}
+
+								ut.Child(bt)
+							}
+						}
+
+						st.Child(ut)
+					}
+
+					root.Child(st)
+				}
+
+				return root.String()
+			})
 		},
 	}
 
@@ -109,4 +146,23 @@ func NewList(c *viper.Viper) *cobra.Command {
 	_ = x.BindPFlag("with-bakes", flags.Lookup("with-bakes"))
 
 	return cmd
+}
+
+type listSquadron struct {
+	Name  string     `json:"name"`
+	Units []listUnit `json:"units"`
+}
+
+type listUnit struct {
+	Name     string               `json:"name"`
+	Tags     []string             `json:"tags,omitempty"`
+	Chart    string               `json:"chart,omitempty"`
+	Priority int                  `json:"priority"`
+	Builds   map[string]listImage `json:"builds,omitempty"`
+	Bakes    map[string]listImage `json:"bakes,omitempty"`
+}
+
+type listImage struct {
+	Tags         []string `json:"tags,omitempty"`
+	Dependencies []string `json:"dependencies,omitempty"`
 }

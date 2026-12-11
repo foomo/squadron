@@ -10,14 +10,12 @@ import (
 	"github.com/foomo/squadron"
 	"github.com/foomo/squadron/internal/testutils"
 	"github.com/foomo/squadron/internal/util"
-	"github.com/pterm/pterm"
 	"github.com/stretchr/testify/require"
 )
 
 func TestConfigSimpleSnapshot(t *testing.T) {
 	testingx.Tags(t, tagx.Short)
 
-	pterm.EnableDebugMessages()
 	t.Setenv("PROJECT_ROOT", ".")
 
 	tests := []struct {
@@ -125,6 +123,9 @@ func runTestConfig(t *testing.T, name string, files []string, squadronName strin
 	t.Helper()
 
 	var cwd string
+
+	// snapshots depend on $SHELL (testdata/template); pin it for hermetic runs
+	t.Setenv("SHELL", "/bin/zsh")
 
 	ctx := t.Context()
 	require.NoError(t, util.ValidatePath(".", &cwd))

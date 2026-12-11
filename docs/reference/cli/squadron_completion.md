@@ -55,14 +55,15 @@ squadron completion [bash|zsh|fish|powershell]
 ### Options
 
 ```
-  -h, --help   help for completion
+  -h, --help[=true|false]   help for completion
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -d, --debug          show all output
-  -f, --file strings   specify alternative squadron files (default [squadron.yaml])
+  -d, --debug[=true|false]   show all output
+  -f, --file strings         specify alternative squadron files (default [squadron.yaml])
+      --format string        output format: text or json (default: json when run by a coding agent, otherwise text)
 ```
 
 ### SEE ALSO

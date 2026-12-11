@@ -1,12 +1,13 @@
 package cli
 
 import (
-	"github.com/foomo/squadron"
-	"github.com/foomo/squadron/internal/util"
 	"github.com/pkg/errors"
-	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/foomo/squadron"
+	"github.com/foomo/squadron/internal/ui"
+	"github.com/foomo/squadron/internal/util"
 )
 
 func NewDiff(c *viper.Viper) *cobra.Command {
@@ -38,18 +39,26 @@ func NewDiff(c *viper.Viper) *cobra.Command {
 				return errors.Wrap(err, "failed to update dependencies")
 			}
 
-			out, err := sq.Diff(cmd.Context(), helmArgs, x.GetInt("parallel"))
+			out, unchanged, err := sq.Diff(cmd.Context(), helmArgs, x.GetInt("parallel"), x.GetBool("full"))
 			if err != nil {
 				return err
 			}
 
-			if !x.GetBool("raw") {
-				out = util.Highlight(out)
+			for _, name := range unchanged {
+				ui.SuccessStat("📜 | "+name, "± 0")
 			}
 
-			pterm.Println(out)
+			if out == "" && !ui.JSON() {
+				return nil
+			}
 
-			return nil
+			return ui.Result(map[string]any{"output": out, "unchanged": unchanged}, func() string {
+				if x.GetBool("raw") {
+					return out
+				}
+
+				return util.HighlightDiff(out)
+			})
 		},
 	}
 
@@ -59,6 +68,8 @@ func NewDiff(c *viper.Viper) *cobra.Command {
 	addParallelFlag(flags, x)
 	addTagsFlag(flags, x)
 	addRawFlag(flags, x)
+	flags.Bool("full", false, "show the full manifests instead of only the changed lines")
+	_ = x.BindPFlag("full", flags.Lookup("full"))
 
 	return cmd
 }

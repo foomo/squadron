@@ -29,7 +29,11 @@ func NewRollback(c *viper.Viper) *cobra.Command {
 				return errors.Wrap(err, "failed to filter config")
 			}
 
-			return sq.Rollback(cmd.Context(), x.GetString("revision"), helmArgs, x.GetInt("parallel"))
+			if err := sq.Rollback(cmd.Context(), x.GetString("revision"), helmArgs, x.GetInt("parallel")); err != nil {
+				return err
+			}
+
+			return printResults(sq)
 		},
 	}
 

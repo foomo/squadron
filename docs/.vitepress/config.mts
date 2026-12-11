@@ -28,6 +28,7 @@ export default defineConfig({
 					{ text: "Quick Start", link: "/guide/quickstart" },
 					{ text: "Core Concepts", link: "/guide/concepts" },
 					{ text: "Configuration", link: "/guide/configuration" },
+					{ text: "Output & Logging", link: "/guide/output" },
 				],
 			},
 			{

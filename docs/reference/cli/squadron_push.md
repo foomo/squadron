@@ -19,11 +19,11 @@ squadron push [SQUADRON] [UNIT...] [flags]
 ### Options
 
 ```
-      --bake                     bakes or rebakes units
+      --bake[=true|false]        bakes or rebakes units
       --bake-args stringArray    additional docker buildx bake args
-      --build                    builds or rebuilds units
+      --build[=true|false]       builds or rebuilds units
       --build-args stringArray   additional docker buildx build args
-  -h, --help                     help for push
+  -h, --help[=true|false]        help for push
   -n, --namespace string         set the namespace name or template (default, squadron-{{.Squadron}}-{{.Unit}}) (default "default")
       --parallel int             run command in parallel (default 1)
       --push-args stringArray    additional docker push args
@@ -33,8 +33,9 @@ squadron push [SQUADRON] [UNIT...] [flags]
 ### Options inherited from parent commands
 
 ```
-  -d, --debug          show all output
-  -f, --file strings   specify alternative squadron files (default [squadron.yaml])
+  -d, --debug[=true|false]   show all output
+  -f, --file strings         specify alternative squadron files (default [squadron.yaml])
+      --format string        output format: text or json (default: json when run by a coding agent, otherwise text)
 ```
 
 ### SEE ALSO

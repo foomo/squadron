@@ -2,16 +2,16 @@
 	"private": true,
 	"name": "docs",
 	"version": "0.1.0",
-	"devDependencies": {
-		"@catppuccin/vitepress": "^0.1.2",
-		"micromark-util-decode-string": "2.0.1",
-		"vitepress": "1.6.4",
-		"vitepress-plugin-group-icons": "1.6.5",
-		"vitepress-plugin-llms": "1.9.3"
-	},
 	"scripts": {
 		"dev": "vitepress dev",
 		"build": "vitepress build",
 		"preview": "vitepress preview"
+	},
+	"devDependencies": {
+		"@catppuccin/vitepress": "0.1.2",
+		"micromark-util-decode-string": "2.0.1",
+		"vitepress": "1.6.4",
+		"vitepress-plugin-group-icons": "1.6.5",
+		"vitepress-plugin-llms": "1.9.3"
 	}
 }
