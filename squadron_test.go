@@ -1,6 +1,7 @@
 package squadron_test
 
 import (
+	"os"
 	"path"
 	"strings"
 	"testing"
@@ -181,4 +182,67 @@ func runTestConfig(t *testing.T, name string, files []string, squadronName strin
 		require.NoError(t, err)
 		testutils.Snapshot(t, path.Join("testdata", name, "snapshop-bakefile.hcl"), string(bakefile))
 	})
+}
+
+func TestFlux(t *testing.T) {
+	testingx.Tags(t, tagx.Short)
+
+	var cwd string
+
+	ctx := t.Context()
+	require.NoError(t, util.ValidatePath(".", &cwd))
+
+	sq := squadron.New(cwd, "test-{{.Squadron}}", []string{path.Join("testdata", "flux", "squadron.yaml")})
+	require.NoError(t, sq.MergeConfigFiles(ctx))
+	require.NoError(t, sq.FilterConfig(ctx, "", nil, nil))
+	require.NoError(t, sq.RenderConfig(ctx))
+
+	out, err := sq.Flux(ctx, "flux-system", []string{"--set", "global.foomo.squadron.fleet=command", "--set=extra.key=value"})
+	require.NoError(t, err)
+
+	// plain string compare: testutils.Snapshot only compares the first yaml document
+	golden := path.Join("testdata", "flux", "snapshot-flux.yaml")
+	if *testutils.UpdateFlag {
+		require.NoError(t, os.WriteFile(golden, []byte(out), 0600))
+	}
+
+	expected, err := os.ReadFile(golden)
+	require.NoError(t, err)
+	require.Equal(t, string(expected), out)
+}
+
+func TestFluxErrors(t *testing.T) {
+	testingx.Tags(t, tagx.Short)
+
+	tests := []struct {
+		file     string
+		helmArgs []string
+		err      string
+	}{
+		{file: "file.yaml", err: "is unsupported for flux"},
+		{file: "kustomize.yaml", err: "kustomize is unsupported for flux"},
+		{file: "helmarg.yaml", err: `helm arg "--atomic" is unsupported for flux`},
+		{file: "helmarg.yaml", helmArgs: []string{"--atomic"}, err: "unsupported passthrough arg for flux: --atomic"},
+		{file: "helmarg.yaml", helmArgs: []string{"--set", "novalue"}, err: "invalid --set value"},
+		{file: "helmarg.yaml", helmArgs: []string{"--set", "a=1,b=2"}, err: "unsupported --set syntax for flux"},
+		{file: "helmarg.yaml", helmArgs: []string{"--set", "a[0]=1"}, err: "unsupported --set syntax for flux"},
+		{file: "duplicate-name.yaml", err: "release name app already used by a/u"},
+		{file: "repo-name.yaml", err: "map to the same name charts-example-com-x"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.err, func(tt *testing.T) {
+			var cwd string
+
+			ctx := tt.Context()
+			require.NoError(tt, util.ValidatePath(".", &cwd))
+
+			sq := squadron.New(cwd, "default", []string{path.Join("testdata", "flux-errors", test.file)})
+			require.NoError(tt, sq.MergeConfigFiles(ctx))
+			require.NoError(tt, sq.RenderConfig(ctx))
+
+			_, err := sq.Flux(ctx, "flux-system", test.helmArgs)
+			require.ErrorContains(tt, err, test.err)
+		})
+	}
 }

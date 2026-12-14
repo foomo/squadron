@@ -1,0 +1,44 @@
+version: '2.3'
+
+global:
+  env: test
+
+squadron:
+  crds:
+    mongodb:
+      priority: 2000
+      chart:
+        name: mongodb-crds
+        repository: https://charts.example.com/stable
+        version: 1.0.0
+  operators:
+    mongodb:
+      priority: 1000
+      helmArgs:
+        - --skip-crds
+      chart:
+        name: mongodb-operator
+        repository: https://charts.example.com/stable
+        version: 2.0.0
+      values:
+        replicas: 1
+    grafana:
+      priority: 1000
+      name: grafana-operator
+      namespace: monitoring
+      chart:
+        name: oci://ghcr.io/example/charts/grafana-operator
+        version: v5.0.0
+  storefinder:
+    frontend:
+      chart:
+        name: frontend
+        repository: https://other.example.com/charts
+      values:
+        global:
+          own: value
+        image:
+          tag: latest
+    backend:
+      chart:
+        name: oci://ghcr.io/example/charts/backend

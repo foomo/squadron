@@ -68,6 +68,28 @@ When you run a command, Squadron processes your configuration in stages:
 The build and deploy stages run concurrently across units where possible, and
 `priority` controls install ordering.
 
+## Flux output
+
+`squadron flux` renders the selected units as [Flux](https://fluxcd.io) objects
+instead of running Helm, so Flux can take over the releases `squadron up`
+installed. Per unit it emits a `HelmRelease` with the same release name,
+target namespace and storage namespace that `up` uses, plus its chart source:
+
+- `chart.repository: https://…` → one shared `HelmRepository` per URL.
+- `chart.name: oci://…` (no repository) → one `OCIRepository` per unit,
+  selecting `chart.version` as a semver range (`*` when empty).
+
+Values include `global` and `global.foomo.squadron.{name,unit}`; pass extra
+values with `-- --set key=value` (one plain pair per `--set`, no lists, commas
+or escapes). Units depend on every unit of the next higher `priority` via
+`dependsOn`. Like `up`, releases do not wait for resources to become ready
+(`disableWait`), so `dependsOn` means "installed". All objects go into
+`--flux-namespace`, so release names must be unique across all selected units.
+
+Not supported (the command fails): `file://` charts, `kustomize`, and any
+`helmArgs` other than `--skip-crds` (mapped to `crds: Skip`). Rendered secrets
+end up in plain text in the output.
+
 ## Templating
 
 Configuration values are rendered as Go templates **before** they reach Helm.

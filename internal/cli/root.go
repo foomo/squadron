@@ -67,6 +67,7 @@ func NewRoot() *cobra.Command {
 		NewVersion(NewViper(root)),
 		NewCompletion(NewViper(root)),
 		NewTemplate(NewViper(root)),
+		NewFlux(NewViper(root)),
 		NewPostRenderer(NewViper(root)),
 		NewSchema(NewViper(root)),
 	)

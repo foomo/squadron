@@ -1,0 +1,239 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: charts-example-com-stable
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: https://charts.example.com/stable
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: other-example-com-charts
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: https://other.example.com/charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: crds-mongodb
+  namespace: flux-system
+  labels:
+    squadron.foomo.org/squadron: crds
+    squadron.foomo.org/unit: mongodb
+spec:
+  interval: 10m
+  releaseName: crds-mongodb
+  targetNamespace: test-crds
+  storageNamespace: test-crds
+  install:
+    createNamespace: true
+    disableWait: true
+  upgrade:
+    disableWait: true
+  chart:
+    spec:
+      chart: mongodb-crds
+      version: 1.0.0
+      sourceRef:
+        kind: HelmRepository
+        name: charts-example-com-stable
+      interval: 10m
+  values:
+    extra:
+      key: value
+    global:
+      env: test
+      foomo:
+        squadron:
+          fleet: command
+          name: crds
+          unit: mongodb
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: grafana-operator
+  namespace: flux-system
+  labels:
+    squadron.foomo.org/squadron: operators
+    squadron.foomo.org/unit: grafana
+spec:
+  interval: 10m
+  url: oci://ghcr.io/example/charts/grafana-operator
+  ref:
+    semver: v5.0.0
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana-operator
+  namespace: flux-system
+  labels:
+    squadron.foomo.org/squadron: operators
+    squadron.foomo.org/unit: grafana
+spec:
+  interval: 10m
+  releaseName: grafana-operator
+  targetNamespace: monitoring
+  storageNamespace: monitoring
+  install:
+    createNamespace: true
+    disableWait: true
+  upgrade:
+    disableWait: true
+  dependsOn:
+    - name: crds-mongodb
+  chartRef:
+    kind: OCIRepository
+    name: grafana-operator
+  values:
+    extra:
+      key: value
+    global:
+      env: test
+      foomo:
+        squadron:
+          fleet: command
+          name: operators
+          unit: grafana
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: operators-mongodb
+  namespace: flux-system
+  labels:
+    squadron.foomo.org/squadron: operators
+    squadron.foomo.org/unit: mongodb
+spec:
+  interval: 10m
+  releaseName: operators-mongodb
+  targetNamespace: test-operators
+  storageNamespace: test-operators
+  install:
+    createNamespace: true
+    disableWait: true
+    crds: Skip
+  upgrade:
+    disableWait: true
+  dependsOn:
+    - name: crds-mongodb
+  chart:
+    spec:
+      chart: mongodb-operator
+      version: 2.0.0
+      sourceRef:
+        kind: HelmRepository
+        name: charts-example-com-stable
+      interval: 10m
+  values:
+    extra:
+      key: value
+    global:
+      env: test
+      foomo:
+        squadron:
+          fleet: command
+          name: operators
+          unit: mongodb
+    replicas: 1
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: storefinder-backend
+  namespace: flux-system
+  labels:
+    squadron.foomo.org/squadron: storefinder
+    squadron.foomo.org/unit: backend
+spec:
+  interval: 10m
+  url: oci://ghcr.io/example/charts/backend
+  ref:
+    semver: '*'
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: storefinder-backend
+  namespace: flux-system
+  labels:
+    squadron.foomo.org/squadron: storefinder
+    squadron.foomo.org/unit: backend
+spec:
+  interval: 10m
+  releaseName: storefinder-backend
+  targetNamespace: test-storefinder
+  storageNamespace: test-storefinder
+  install:
+    createNamespace: true
+    disableWait: true
+  upgrade:
+    disableWait: true
+  dependsOn:
+    - name: grafana-operator
+    - name: operators-mongodb
+  chartRef:
+    kind: OCIRepository
+    name: storefinder-backend
+  values:
+    extra:
+      key: value
+    global:
+      env: test
+      foomo:
+        squadron:
+          fleet: command
+          name: storefinder
+          unit: backend
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: storefinder-frontend
+  namespace: flux-system
+  labels:
+    squadron.foomo.org/squadron: storefinder
+    squadron.foomo.org/unit: frontend
+spec:
+  interval: 10m
+  releaseName: storefinder-frontend
+  targetNamespace: test-storefinder
+  storageNamespace: test-storefinder
+  install:
+    createNamespace: true
+    disableWait: true
+  upgrade:
+    disableWait: true
+  dependsOn:
+    - name: grafana-operator
+    - name: operators-mongodb
+  chart:
+    spec:
+      chart: frontend
+      sourceRef:
+        kind: HelmRepository
+        name: other-example-com-charts
+      interval: 10m
+  values:
+    extra:
+      key: value
+    global:
+      foomo:
+        squadron:
+          fleet: command
+          name: storefinder
+          unit: frontend
+      own: value
+    image:
+      tag: latest
