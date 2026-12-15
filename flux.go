@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -311,34 +312,51 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 	return buf.String(), nil
 }
 
-// PushFlux pushes the rendered flux objects as an OCI artifact with the flux CLI.
-// Source and revision come from the git repository, when there is one.
-func (sq *Squadron) PushFlux(ctx context.Context, out, artifact string) error {
-	return ui.Step("📦 | pushing flux artifact "+artifact, func() error {
-		dir, err := os.MkdirTemp("", "squadron-flux-")
-		if err != nil {
+// PushFlux pushes the rendered flux objects as OCI artifact to every ref in flux.tags, using the flux CLI.
+// Source and revision come from the git repository, when there is one. Arguments from flux.pushArgs come
+// first, then pushArgs; each entry is split on spaces like docker push args.
+func (sq *Squadron) PushFlux(ctx context.Context, out string, pushArgs []string) error {
+	if sq.c.Flux == nil || len(sq.c.Flux.Tags) == 0 {
+		return errors.New("missing flux.tags in config")
+	}
+
+	dir, err := os.MkdirTemp("", "squadron-flux-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+
+	if err := os.WriteFile(path.Join(dir, "flux.yaml"), []byte(out), 0600); err != nil {
+		return err
+	}
+
+	var gitArgs []string
+
+	if info, err := git.GetInfo(ctx); err != nil {
+		slog.Debug("failed to read git info for flux artifact", "error", err)
+	} else {
+		gitArgs = []string{"--source", info.URL, "--revision", info.Ref + "@sha1:" + info.Commit}
+	}
+
+	var extraArgs []string
+	for _, arg := range append(slices.Clone(sq.c.Flux.PushArgs), pushArgs...) {
+		extraArgs = append(extraArgs, strings.Split(arg, " ")...)
+	}
+
+	for _, tag := range sq.c.Flux.Tags {
+		if err := ui.Step("📦 | pushing flux artifact "+tag, func() error {
+			cmd := util.NewCommand("flux").Args("push", "artifact", tag, "--path", dir).Args(gitArgs...).Args(extraArgs...)
+			if out, err := cmd.Run(ctx); err != nil {
+				return errors.Wrap(err, out)
+			}
+
+			return nil
+		}); err != nil {
 			return err
 		}
-		defer os.RemoveAll(dir)
+	}
 
-		if err := os.WriteFile(path.Join(dir, "flux.yaml"), []byte(out), 0600); err != nil {
-			return err
-		}
-
-		cmd := util.NewCommand("flux").Args("push", "artifact", artifact, "--path", dir)
-
-		if info, err := git.GetInfo(ctx); err != nil {
-			slog.Debug("failed to read git info for flux artifact", "error", err)
-		} else {
-			cmd.Args("--source", info.URL, "--revision", info.Ref+"@sha1:"+info.Commit)
-		}
-
-		if out, err := cmd.Run(ctx); err != nil {
-			return errors.Wrap(err, out)
-		}
-
-		return nil
-	})
+	return nil
 }
 
 // mergeFluxSpec deep merges src into dst. Unlike mergo, src values always win, false and empty included.

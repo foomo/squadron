@@ -11,6 +11,7 @@ import (
 	"github.com/foomo/squadron"
 	"github.com/foomo/squadron/internal/testutils"
 	"github.com/foomo/squadron/internal/util"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -209,6 +210,12 @@ func TestFlux(t *testing.T) {
 	expected, err := os.ReadFile(golden)
 	require.NoError(t, err)
 	require.Equal(t, string(expected), out)
+
+	// flux.tags is rendered with the config templates
+	assert.Equal(t, []string{
+		"oci://registry.example.com/flux/command:latest",
+		"oci://registry.example.com/flux/command:test",
+	}, sq.Config().Flux.Tags)
 }
 
 func TestFluxErrors(t *testing.T) {
@@ -245,4 +252,17 @@ func TestFluxErrors(t *testing.T) {
 			require.ErrorContains(tt, err, test.err)
 		})
 	}
+}
+
+func TestPushFluxMissingTags(t *testing.T) {
+	testingx.Tags(t, tagx.Short)
+
+	var cwd string
+
+	ctx := t.Context()
+	require.NoError(t, util.ValidatePath(".", &cwd))
+
+	sq := squadron.New(cwd, "default", []string{path.Join("testdata", "flux-errors", "helmarg.yaml")})
+	require.NoError(t, sq.MergeConfigFiles(ctx))
+	require.ErrorContains(t, sq.PushFlux(ctx, "", nil), "missing flux.tags in config")
 }

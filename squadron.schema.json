@@ -402,6 +402,10 @@
           "type": "object",
           "description": "Global builds that can be referenced as dependencies"
         },
+        "flux": {
+          "$ref": "#/$defs/Flux",
+          "description": "Flux artifact settings used by squadron flux --push"
+        },
         "squadron": {
           "additionalProperties": {
             "additionalProperties": {
@@ -418,6 +422,26 @@
       "required": [
         "version"
       ]
+    },
+    "Flux": {
+      "properties": {
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "OCI artifact references to push the rendered flux objects to (format: \"oci://registry/repository:tag\")"
+        },
+        "pushArgs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Additional arguments passed to flux push artifact (e.g. \"--insecure-registry\")"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
     },
     "Tags": {
       "items": {

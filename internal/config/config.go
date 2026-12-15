@@ -19,8 +19,17 @@ type Config struct {
 	Bake string `json:"bake,omitempty" yaml:"bake,omitempty"`
 	// Global builds that can be referenced as dependencies
 	Builds map[string]Build `json:"builds,omitempty" yaml:"builds,omitempty"`
+	// Flux artifact settings used by squadron flux --push
+	Flux *Flux `json:"flux,omitempty" yaml:"flux,omitempty"`
 	// Squadron definitions
 	Squadrons Map[Map[*Unit]] `json:"squadron,omitempty" yaml:"squadron,omitempty"`
+}
+
+type Flux struct {
+	// OCI artifact references to push the rendered flux objects to (format: "oci://registry/repository:tag")
+	Tags []string `json:"tags,omitempty" yaml:"tags,omitempty"`
+	// Additional arguments passed to flux push artifact (e.g. "--insecure-registry")
+	PushArgs []string `json:"pushArgs,omitempty" yaml:"pushArgs,omitempty"`
 }
 
 // JSONSchemaProperty type workaround

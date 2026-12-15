@@ -15,7 +15,7 @@ func NewFlux(c *viper.Viper) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "flux [SQUADRON] [UNIT...]",
 		Short:   "render units as Flux HelmRelease, HelmRepository and OCIRepository objects",
-		Example: "  squadron flux storefinder frontend backend --namespace demo --flux-namespace flux-system -- --set global.foomo.squadron.fleet=demo\n  squadron flux --namespace demo --push oci://registry.example.com/flux/demo:latest",
+		Example: "  squadron flux storefinder frontend backend --namespace demo --flux-namespace flux-system -- --set global.foomo.squadron.fleet=demo\n  squadron flux --namespace demo --push",
 		Args:    cobra.MinimumNArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sq := squadron.New(cwd, x.GetString("namespace"), c.GetStringSlice("file"))
@@ -42,13 +42,13 @@ func NewFlux(c *viper.Viper) *cobra.Command {
 
 			output := x.GetString("output")
 
-			if artifact := x.GetString("push"); artifact != "" {
-				if err := sq.PushFlux(cmd.Context(), out, artifact); err != nil {
+			if x.GetBool("push") {
+				if err := sq.PushFlux(cmd.Context(), out, x.GetStringSlice("push-args")); err != nil {
 					return errors.Wrap(err, "failed to push flux artifact")
 				}
 
 				if output == "" {
-					return ui.Result(map[string]string{"artifact": artifact}, nil)
+					return ui.Result(map[string][]string{"artifacts": sq.Config().Flux.Tags}, nil)
 				}
 			}
 
@@ -70,8 +70,11 @@ func NewFlux(c *viper.Viper) *cobra.Command {
 	flags.String("flux-namespace", "flux-system", "namespace of the emitted Flux objects")
 	_ = x.BindPFlag("flux-namespace", flags.Lookup("flux-namespace"))
 
-	flags.String("push", "", "push the output as OCI artifact with the flux CLI (oci://registry/repository:tag)")
+	flags.Bool("push", false, "push the output as OCI artifact to every ref in flux.tags, using the flux CLI")
 	_ = x.BindPFlag("push", flags.Lookup("push"))
+
+	flags.StringArray("push-args", nil, "additional flux push artifact args (e.g. --insecure-registry)")
+	_ = x.BindPFlag("push-args", flags.Lookup("push-args"))
 
 	return cmd
 }

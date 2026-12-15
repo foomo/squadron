@@ -22,6 +22,8 @@ global: { }           # Helm global values shared across units
 builds: { }           # reusable top-level builds, referenced by units
 bake: ''             # path/override for the generated buildx bake file
 
+flux: { }             # OCI artifact refs and push args for `squadron flux --push`
+
 squadron: # the squadrons → units tree
   <squadron>:
     <unit>:
@@ -35,7 +37,25 @@ squadron: # the squadrons → units tree
 | `global`   | map    | Helm global values merged into every unit.         |
 | `builds`   | map    | Shared build definitions units can reference.      |
 | `bake`     | string | Override for the generated `buildx bake` file.     |
+| `flux`     | map    | Flux artifact settings (see below).                |
 | `squadron` | map    | The squadrons, each containing units.              |
+
+### flux {#flux-artifact}
+
+`flux.tags` lists the OCI artifact refs that `squadron flux --push` pushes the rendered objects to. Like build and
+bake tags, they are rendered as Go templates:
+
+```yaml
+flux:
+  tags:
+    - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>:latest
+    - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>:<% env "GIT_SHA" %>
+  pushArgs:
+    - --insecure-registry  # e.g. a local plain HTTP registry
+```
+
+`flux.pushArgs` are passed to every `flux push artifact` call. Args from `squadron flux --push --push-args` come after
+them, so they win. Each entry is split on spaces.
 
 ## Unit
 
@@ -100,7 +120,7 @@ Notes:
   `squadron template`.
 - Values are rendered as Go templates like the rest of the config.
 
-### flux
+### flux {#unit-flux}
 
 `flux` is deep merged into the HelmRelease `spec` that `squadron flux` renders for the unit. Values from `flux` always
 win, `false` and empty values included. Maps merge key by key; lists replace the generated list.

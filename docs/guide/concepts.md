@@ -87,11 +87,12 @@ or escapes). Units depend on every unit of the next higher `priority` via
 `--flux-namespace`, so release names must be unique across all selected units.
 
 Override the generated spec per unit with the `flux` field (see
-[configuration](./configuration.md#flux)).
+[configuration](./configuration.md#unit-flux)).
 
-Push the output as an OCI artifact with `--push oci://registry/repository:tag`.
-This runs `flux push artifact`, so the [Flux CLI](https://fluxcd.io/flux/cmd/)
-must be installed. Source and revision come from the git repository.
+Push the output as an OCI artifact with `--push`. It pushes to every ref in
+`flux.tags` (see [configuration](./configuration.md#flux-artifact)). This runs
+`flux push artifact`, so the [Flux CLI](https://fluxcd.io/flux/cmd/) must be
+installed. Source and revision come from the git repository.
 
 Not supported (the command fails): `file://` charts, `kustomize`, and any
 `helmArgs` other than `--skip-crds` (mapped to `crds: Skip`). Rendered secrets

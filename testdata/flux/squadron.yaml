@@ -1,7 +1,17 @@
 version: '2.3'
 
+vars:
+  fleet: command
+
 global:
   env: test
+
+flux:
+  tags:
+    - oci://registry.example.com/flux/<% .Vars.fleet %>:latest
+    - oci://registry.example.com/flux/<% .Vars.fleet %>:<% .Global.env %>
+  pushArgs:
+    - --insecure-registry
 
 squadron:
   crds:
