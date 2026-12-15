@@ -469,6 +469,10 @@
           "type": "array",
           "description": "Additional arguments passed to helm upgrade, diff and template"
         },
+        "flux": {
+          "type": "object",
+          "description": "Flux HelmRelease spec overrides, deep merged into the spec rendered by squadron flux"
+        },
         "builds": {
           "additionalProperties": {
             "$ref": "#/$defs/Build"

@@ -16,6 +16,13 @@ squadron:
       priority: 1000
       helmArgs:
         - --skip-crds
+      flux:
+        timeout: 15m
+        install:
+          disableWait: false
+        dependsOn:
+          - name: crds-mongodb
+            namespace: flux-system
       chart:
         name: mongodb-operator
         repository: https://charts.example.com/stable

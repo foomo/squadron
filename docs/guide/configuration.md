@@ -50,6 +50,7 @@ squadron:
       extends: ./defaults.yaml  # merge values from an external file
       kustomize: ./kustomize    # path to Kustomize resources
       helmArgs: [ --skip-crds ]   # extra helm flags for this unit
+      flux: { }                  # overrides for the Flux HelmRelease spec
       chart: ...                # Helm chart (see below)
       builds: ...               # docker build targets (see below)
       bakes: ...                # docker buildx bake targets (see below)
@@ -69,6 +70,7 @@ squadron:
 | `extends`   | string     | File whose values are merged into this unit.            |
 | `kustomize` | string     | Path to Kustomize resources.                            |
 | `helmArgs`  | list       | Extra helm flags for this unit (see below).             |
+| `flux`      | map        | Overrides for the Flux HelmRelease spec (see below).    |
 
 ### helmArgs
 
@@ -96,6 +98,27 @@ Notes:
   `squadron up -- --skip-crds=false`.
 - Note that `helm upgrade` never installs CRDs, so `--skip-crds` only has an effect on the initial install and on
   `squadron template`.
+- Values are rendered as Go templates like the rest of the config.
+
+### flux
+
+`flux` is deep merged into the HelmRelease `spec` that `squadron flux` renders for the unit. Values from `flux` always
+win, `false` and empty values included. Maps merge key by key; lists replace the generated list.
+
+```yaml
+squadron:
+  operators:
+    mongodb:
+      flux:
+        timeout: 15m
+        install:
+          disableWait: false  # wait until ready, so dependent units start after it
+```
+
+Notes:
+
+- Only `squadron flux` reads this field. Other commands ignore it.
+- Keys are not validated. Flux rejects an invalid spec when it applies the HelmRelease.
 - Values are rendered as Go templates like the rest of the config.
 
 ## Chart

@@ -113,26 +113,28 @@ metadata:
     squadron.foomo.org/squadron: operators
     squadron.foomo.org/unit: mongodb
 spec:
-  interval: 10m
-  releaseName: operators-mongodb
-  targetNamespace: test-operators
-  storageNamespace: test-operators
-  install:
-    createNamespace: true
-    disableWait: true
-    crds: Skip
-  upgrade:
-    disableWait: true
-  dependsOn:
-    - name: crds-mongodb
   chart:
     spec:
       chart: mongodb-operator
-      version: 2.0.0
+      interval: 10m
       sourceRef:
         kind: HelmRepository
         name: charts-example-com-stable
-      interval: 10m
+      version: 2.0.0
+  dependsOn:
+    - name: crds-mongodb
+      namespace: flux-system
+  install:
+    crds: Skip
+    createNamespace: true
+    disableWait: false
+  interval: 10m
+  releaseName: operators-mongodb
+  storageNamespace: test-operators
+  targetNamespace: test-operators
+  timeout: 15m
+  upgrade:
+    disableWait: true
   values:
     extra:
       key: value

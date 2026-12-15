@@ -33,6 +33,8 @@ type Unit struct {
 	Kustomize string `json:"kustomize,omitempty" yaml:"kustomize,omitempty"`
 	// Additional arguments passed to helm upgrade, diff and template
 	HelmArgs []string `json:"helmArgs,omitempty" yaml:"helmArgs,omitempty"`
+	// Flux HelmRelease spec overrides, deep merged into the spec rendered by squadron flux
+	Flux map[string]any `json:"flux,omitempty" yaml:"flux,omitempty"`
 	// Map of containers to build
 	Builds map[string]Build `json:"builds,omitempty" yaml:"builds,omitempty"`
 	// Map of containers to bakes

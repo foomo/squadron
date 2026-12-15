@@ -86,6 +86,13 @@ or escapes). Units depend on every unit of the next higher `priority` via
 (`disableWait`), so `dependsOn` means "installed". All objects go into
 `--flux-namespace`, so release names must be unique across all selected units.
 
+Override the generated spec per unit with the `flux` field (see
+[configuration](./configuration.md#flux)).
+
+Push the output as an OCI artifact with `--push oci://registry/repository:tag`.
+This runs `flux push artifact`, so the [Flux CLI](https://fluxcd.io/flux/cmd/)
+must be installed. Source and revision come from the git repository.
+
 Not supported (the command fails): `file://` charts, `kustomize`, and any
 `helmArgs` other than `--skip-crds` (mapped to `crds: Skip`). Rendered secrets
 end up in plain text in the output.
