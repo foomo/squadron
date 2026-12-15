@@ -2,7 +2,7 @@ apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
   name: charts-example-com-stable
-  namespace: flux-system
+  namespace: command-operators
 spec:
   interval: 10m
   url: https://charts.example.com/stable
@@ -11,7 +11,7 @@ apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
   name: other-example-com-charts
-  namespace: flux-system
+  namespace: command-operators
 spec:
   interval: 10m
   url: https://other.example.com/charts
@@ -20,7 +20,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: crds-mongodb
-  namespace: flux-system
+  namespace: command-operators
   labels:
     squadron.foomo.org/squadron: crds
     squadron.foomo.org/unit: mongodb
@@ -57,7 +57,7 @@ apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
   name: grafana-operator
-  namespace: flux-system
+  namespace: command-operators
   labels:
     squadron.foomo.org/squadron: operators
     squadron.foomo.org/unit: grafana
@@ -74,7 +74,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: grafana-operator
-  namespace: flux-system
+  namespace: command-operators
   labels:
     squadron.foomo.org/squadron: operators
     squadron.foomo.org/unit: grafana
@@ -108,7 +108,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: operators-mongodb
-  namespace: flux-system
+  namespace: command-operators
   labels:
     squadron.foomo.org/squadron: operators
     squadron.foomo.org/unit: mongodb
@@ -151,7 +151,7 @@ apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
   name: storefinder-backend
-  namespace: flux-system
+  namespace: command-operators
   labels:
     squadron.foomo.org/squadron: storefinder
     squadron.foomo.org/unit: backend
@@ -168,7 +168,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: storefinder-backend
-  namespace: flux-system
+  namespace: command-operators
   labels:
     squadron.foomo.org/squadron: storefinder
     squadron.foomo.org/unit: backend
@@ -203,7 +203,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: storefinder-frontend
-  namespace: flux-system
+  namespace: command-operators
   labels:
     squadron.foomo.org/squadron: storefinder
     squadron.foomo.org/unit: frontend

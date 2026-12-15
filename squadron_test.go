@@ -198,7 +198,8 @@ func TestFlux(t *testing.T) {
 	require.NoError(t, sq.FilterConfig(ctx, "", nil, nil))
 	require.NoError(t, sq.RenderConfig(ctx))
 
-	out, err := sq.Flux(ctx, "flux-system", []string{"--set", "global.foomo.squadron.fleet=command", "--set=extra.key=value"})
+	// empty flux namespace: flux.namespace from the config
+	out, err := sq.Flux(ctx, "", []string{"--set", "global.foomo.squadron.fleet=command", "--set=extra.key=value"})
 	require.NoError(t, err)
 
 	// plain string compare: testutils.Snapshot only compares the first yaml document
@@ -216,6 +217,12 @@ func TestFlux(t *testing.T) {
 		"oci://registry.example.com/flux/command:latest",
 		"oci://registry.example.com/flux/command:test",
 	}, sq.Config().Flux.Tags)
+
+	// the flux namespace argument wins over flux.namespace
+	out, err = sq.Flux(ctx, "other", nil)
+	require.NoError(t, err)
+	assert.Contains(t, out, "namespace: other\n")
+	assert.NotContains(t, out, "namespace: command-operators")
 }
 
 func TestFluxErrors(t *testing.T) {

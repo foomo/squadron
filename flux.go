@@ -100,7 +100,16 @@ var fluxNameInvalidChars = regexp.MustCompile(`[^a-z0-9]+`)
 
 // Flux renders the selected units as Flux HelmRelease objects plus their chart sources.
 // Release name and namespaces match what Up installs, so Flux adopts existing releases.
+// An empty fluxNamespace falls back to flux.namespace, then to flux-system.
 func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []string) (string, error) {
+	if fluxNamespace == "" && sq.c.Flux != nil {
+		fluxNamespace = sq.c.Flux.Namespace
+	}
+
+	if fluxNamespace == "" {
+		fluxNamespace = "flux-system"
+	}
+
 	sets, err := parseFluxSets(helmArgs)
 	if err != nil {
 		return "", err

@@ -7,6 +7,7 @@ global:
   env: test
 
 flux:
+  namespace: <% .Vars.fleet %>-operators
   tags:
     - oci://registry.example.com/flux/<% .Vars.fleet %>:latest
     - oci://registry.example.com/flux/<% .Vars.fleet %>:<% .Global.env %>

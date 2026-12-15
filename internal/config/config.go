@@ -26,6 +26,8 @@ type Config struct {
 }
 
 type Flux struct {
+	// Namespace of the rendered flux objects (default: flux-system)
+	Namespace string `json:"namespace,omitempty" yaml:"namespace,omitempty"`
 	// OCI artifact references to push the rendered flux objects to (format: "oci://registry/repository:tag")
 	Tags []string `json:"tags,omitempty" yaml:"tags,omitempty"`
 	// Additional arguments passed to flux push artifact (e.g. "--insecure-registry")

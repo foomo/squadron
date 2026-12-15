@@ -425,6 +425,10 @@
     },
     "Flux": {
       "properties": {
+        "namespace": {
+          "type": "string",
+          "description": "Namespace of the rendered flux objects (default: flux-system)"
+        },
         "tags": {
           "items": {
             "type": "string"

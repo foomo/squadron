@@ -84,7 +84,8 @@ values with `-- --set key=value` (one plain pair per `--set`, no lists, commas
 or escapes). Units depend on every unit of the next higher `priority` via
 `dependsOn`. Like `up`, releases do not wait for resources to become ready
 (`disableWait`), so `dependsOn` means "installed". All objects go into
-`--flux-namespace`, so release names must be unique across all selected units.
+one namespace (`--flux-namespace`, else `flux.namespace`, else `flux-system`),
+so release names must be unique across all selected units.
 
 Override the generated spec per unit with the `flux` field (see
 [configuration](./configuration.md#unit-flux)).

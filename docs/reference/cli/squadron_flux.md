@@ -20,7 +20,7 @@ squadron flux [SQUADRON] [UNIT...] [flags]
 ### Options
 
 ```
-      --flux-namespace string   namespace of the emitted Flux objects (default "flux-system")
+      --flux-namespace string   namespace of the emitted Flux objects (default: flux.namespace from the config, else flux-system)
   -h, --help[=true|false]       help for flux
   -n, --namespace string        set the namespace name or template (default, squadron-{{.Squadron}}-{{.Unit}}) (default "default")
       --output string           write the output to the given path

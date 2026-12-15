@@ -67,7 +67,7 @@ func NewFlux(c *viper.Viper) *cobra.Command {
 	addTagsFlag(flags, x)
 	addRawFlag(flags, x)
 
-	flags.String("flux-namespace", "flux-system", "namespace of the emitted Flux objects")
+	flags.String("flux-namespace", "", "namespace of the emitted Flux objects (default: flux.namespace from the config, else flux-system)")
 	_ = x.BindPFlag("flux-namespace", flags.Lookup("flux-namespace"))
 
 	flags.Bool("push", false, "push the output as OCI artifact to every ref in flux.tags, using the flux CLI")

@@ -22,7 +22,7 @@ global: { }           # Helm global values shared across units
 builds: { }           # reusable top-level builds, referenced by units
 bake: ''             # path/override for the generated buildx bake file
 
-flux: { }             # OCI artifact refs and push args for `squadron flux --push`
+flux: { }             # namespace, OCI artifact refs and push args for `squadron flux`
 
 squadron: # the squadrons → units tree
   <squadron>:
@@ -42,11 +42,15 @@ squadron: # the squadrons → units tree
 
 ### flux {#flux-artifact}
 
+`flux.namespace` sets the namespace of the rendered Flux objects (default `flux-system`). The `--flux-namespace`
+flag wins over it.
+
 `flux.tags` lists the OCI artifact refs that `squadron flux --push` pushes the rendered objects to. Like build and
 bake tags, they are rendered as Go templates:
 
 ```yaml
 flux:
+  namespace: <% .Vars.fleet %>-operators
   tags:
     - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>:latest
     - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>:<% env "GIT_SHA" %>
