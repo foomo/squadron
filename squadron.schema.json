@@ -404,7 +404,7 @@
         },
         "flux": {
           "$ref": "#/$defs/Flux",
-          "description": "Flux artifact settings used by squadron flux --push"
+          "description": "Flux emitter settings used by squadron emit --emitter flux"
         },
         "squadron": {
           "additionalProperties": {
@@ -499,7 +499,7 @@
         },
         "flux": {
           "type": "object",
-          "description": "Flux HelmRelease spec overrides, deep merged into the spec rendered by squadron flux"
+          "description": "Flux HelmRelease spec overrides, deep merged into the spec rendered by squadron emit --emitter flux"
         },
         "builds": {
           "additionalProperties": {

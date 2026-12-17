@@ -19,7 +19,7 @@ type Config struct {
 	Bake string `json:"bake,omitempty" yaml:"bake,omitempty"`
 	// Global builds that can be referenced as dependencies
 	Builds map[string]Build `json:"builds,omitempty" yaml:"builds,omitempty"`
-	// Flux artifact settings used by squadron flux --push
+	// Flux emitter settings used by squadron emit --emitter flux
 	Flux *Flux `json:"flux,omitempty" yaml:"flux,omitempty"`
 	// Squadron definitions
 	Squadrons Map[Map[*Unit]] `json:"squadron,omitempty" yaml:"squadron,omitempty"`

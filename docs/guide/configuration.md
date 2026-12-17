@@ -22,7 +22,7 @@ global: { }           # Helm global values shared across units
 builds: { }           # reusable top-level builds, referenced by units
 bake: ''             # path/override for the generated buildx bake file
 
-flux: { }             # namespace, OCI artifact refs and push args for `squadron flux`
+flux: { }             # namespace, OCI artifact refs and push args for `squadron emit --emitter flux`
 
 squadron: # the squadrons → units tree
   <squadron>:
@@ -37,15 +37,15 @@ squadron: # the squadrons → units tree
 | `global`   | map    | Helm global values merged into every unit.         |
 | `builds`   | map    | Shared build definitions units can reference.      |
 | `bake`     | string | Override for the generated `buildx bake` file.     |
-| `flux`     | map    | Flux artifact settings (see below).                |
+| `flux`     | map    | Flux emitter settings (see below).                 |
 | `squadron` | map    | The squadrons, each containing units.              |
 
 ### flux {#flux-artifact}
 
-`flux.namespace` sets the namespace of the rendered Flux objects (default `flux-system`). The `--flux-namespace`
+`flux.namespace` sets the namespace of the rendered Flux objects (default `flux-system`). The `--emitter-namespace`
 flag wins over it.
 
-`flux.tags` lists the OCI artifact refs that `squadron flux --push` pushes the rendered objects to. Like build and
+`flux.tags` lists the OCI artifact refs that `squadron emit --emitter flux --push` pushes the rendered objects to. Like build and
 bake tags, they are rendered as Go templates:
 
 ```yaml
@@ -58,8 +58,9 @@ flux:
     - --insecure-registry  # e.g. a local plain HTTP registry
 ```
 
-`flux.pushArgs` are passed to every `flux push artifact` call. Args from `squadron flux --push --push-args` come after
-them, so they win. Each entry is split on spaces.
+`flux.pushArgs` are passed to every `flux push artifact` call. Args from `--emitter-push-args` come after them, so
+they win. Each entry is split on spaces. `--push-args` are not passed here: they go to `docker push` for the units'
+images, as in `squadron up`.
 
 ## Unit
 
@@ -126,7 +127,7 @@ Notes:
 
 ### flux {#unit-flux}
 
-`flux` is deep merged into the HelmRelease `spec` that `squadron flux` renders for the unit. Values from `flux` always
+`flux` is deep merged into the HelmRelease `spec` that `squadron emit --emitter flux` renders for the unit. Values from `flux` always
 win, `false` and empty values included. Maps merge key by key; lists replace the generated list.
 
 ```yaml
@@ -141,7 +142,7 @@ squadron:
 
 Notes:
 
-- Only `squadron flux` reads this field. Other commands ignore it.
+- Only `squadron emit --emitter flux` reads this field. Other commands ignore it.
 - Keys are not validated. Flux rejects an invalid spec when it applies the HelmRelease.
 - Values are rendered as Go templates like the rest of the config.
 

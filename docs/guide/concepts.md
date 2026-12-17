@@ -70,7 +70,7 @@ The build and deploy stages run concurrently across units where possible, and
 
 ## Flux output
 
-`squadron flux` renders the selected units as [Flux](https://fluxcd.io) objects
+`squadron emit --emitter flux` renders the selected units as [Flux](https://fluxcd.io) objects
 instead of running Helm, so Flux can take over the releases `squadron up`
 installed. Per unit it emits a `HelmRelease` with the same release name,
 target namespace and storage namespace that `up` uses, plus its chart source:
@@ -84,16 +84,20 @@ values with `-- --set key=value` (one plain pair per `--set`, no lists, commas
 or escapes). Units depend on every unit of the next higher `priority` via
 `dependsOn`. Like `up`, releases do not wait for resources to become ready
 (`disableWait`), so `dependsOn` means "installed". All objects go into
-one namespace (`--flux-namespace`, else `flux.namespace`, else `flux-system`),
+one namespace (`--emitter-namespace`, else `flux.namespace`, else `flux-system`),
 so release names must be unique across all selected units.
 
 Override the generated spec per unit with the `flux` field (see
 [configuration](./configuration.md#unit-flux)).
 
-Push the output as an OCI artifact with `--push`. It pushes to every ref in
-`flux.tags` (see [configuration](./configuration.md#flux-artifact)). This runs
+Like `up`, `emit` builds images with `--bake` and `--build`. With `--push` it
+pushes the units' images first (`--push-args` go to `docker push`), then the
+rendered objects as an OCI artifact to every ref in `flux.tags` (see
+[configuration](./configuration.md#flux-artifact)). The artifact push runs
 `flux push artifact`, so the [Flux CLI](https://fluxcd.io/flux/cmd/) must be
-installed. Source and revision come from the git repository.
+installed; pass extra args to it with `--emitter-push-args`. Source and
+revision come from the git repository. The objects are rendered before any
+build or push, so a config error stops the run early.
 
 Not supported (the command fails): `file://` charts, `kustomize`, and any
 `helmArgs` other than `--skip-crds` (mapped to `crds: Skip`). Rendered secrets
