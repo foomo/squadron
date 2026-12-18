@@ -1,0 +1,11 @@
+version: '2.3'
+squadron:
+  s:
+    a:
+      chart:
+        name: a
+        repository: https://charts.example.com/x
+    b:
+      chart:
+        name: b
+        repository: https://charts.example.com/x/
