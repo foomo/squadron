@@ -17,7 +17,7 @@ func NewEmit(c *viper.Viper) *cobra.Command {
 		Use:   "emit [SQUADRON] [UNIT...]",
 		Short: "render units as resources for a GitOps tool (emitter: flux) and optionally build and push",
 		Example: "  squadron emit --emitter flux storefinder frontend backend --namespace demo -- --set global.foomo.squadron.fleet=demo\n" +
-			"  squadron emit --emitter flux --namespace demo --build --push --emitter-push-args --insecure-registry",
+			"  squadron emit --emitter flux --namespace demo --build --push --emitter-push-args --insecure-registry --emitter-flux-reconcile",
 		Args: cobra.MinimumNArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if emitter := x.GetString("emitter"); emitter != emitterFlux {
@@ -75,10 +75,16 @@ func NewEmit(c *viper.Viper) *cobra.Command {
 				if err := sq.PushFlux(cmd.Context(), out, x.GetStringSlice("emitter-push-args")); err != nil {
 					return errors.Wrap(err, "failed to push flux artifact")
 				}
+			}
 
-				if output == "" {
-					return printResults(sq)
+			if x.GetBool("emitter-flux-reconcile") {
+				if err := sq.ReconcileFlux(cmd.Context(), x.GetString("emitter-namespace")); err != nil {
+					return errors.Wrap(err, "failed to reconcile flux")
 				}
+			}
+
+			if output == "" && (x.GetBool("push") || x.GetBool("emitter-flux-reconcile")) {
+				return printResults(sq)
 			}
 
 			if output != "" {
@@ -109,6 +115,9 @@ func NewEmit(c *viper.Viper) *cobra.Command {
 
 	flags.String("emitter-namespace", "", "namespace of the emitted objects (default: flux.namespace from the config, else flux-system)")
 	_ = x.BindPFlag("emitter-namespace", flags.Lookup("emitter-namespace"))
+
+	flags.Bool("emitter-flux-reconcile", false, "after the push, reconcile the flux-operator sync Kustomization (named after --emitter-namespace) with its source; needs cluster access")
+	_ = x.BindPFlag("emitter-flux-reconcile", flags.Lookup("emitter-flux-reconcile"))
 
 	flags.StringArray("emitter-push-args", nil, "additional emitter push args, after flux.pushArgs (flux push artifact, e.g. --insecure-registry)")
 	_ = x.BindPFlag("emitter-push-args", flags.Lookup("emitter-push-args"))

@@ -99,6 +99,14 @@ installed; pass extra args to it with `--emitter-push-args`. Source and
 revision come from the git repository. The objects are rendered before any
 build or push, so a config error stops the run early.
 
+Add `--emitter-flux-reconcile` to make Flux apply the new artifact at once
+instead of at its next sync interval. It runs `flux reconcile kustomization
+<namespace> --with-source -n <namespace>` with the emitter namespace: flux-operator
+names the source and Kustomization of a FluxInstance `sync` after the
+FluxInstance namespace (unless `spec.sync.name` is set). This needs access to
+the cluster of the current kube context; in CI without cluster credentials, use
+a Flux webhook `Receiver` instead.
+
 Not supported (the command fails): `file://` charts, `kustomize`, and any
 `helmArgs` other than `--skip-crds` (mapped to `crds: Skip`). Rendered secrets
 end up in plain text in the output.

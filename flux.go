@@ -102,13 +102,7 @@ var fluxNameInvalidChars = regexp.MustCompile(`[^a-z0-9]+`)
 // Release name and namespaces match what Up installs, so Flux adopts existing releases.
 // An empty fluxNamespace falls back to flux.namespace, then to flux-system.
 func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []string) (string, error) {
-	if fluxNamespace == "" && sq.c.Flux != nil {
-		fluxNamespace = sq.c.Flux.Namespace
-	}
-
-	if fluxNamespace == "" {
-		fluxNamespace = "flux-system"
-	}
+	fluxNamespace = sq.fluxNamespace(fluxNamespace)
 
 	sets, err := parseFluxSets(helmArgs)
 	if err != nil {
@@ -366,6 +360,35 @@ func (sq *Squadron) PushFlux(ctx context.Context, out string, pushArgs []string)
 	}
 
 	return nil
+}
+
+// ReconcileFlux makes Flux fetch the pushed artifact and apply it now. flux-operator names the source and
+// Kustomization of a FluxInstance sync after the FluxInstance namespace, which is the namespace the objects
+// are rendered into. Needs access to the cluster of the current kube context.
+func (sq *Squadron) ReconcileFlux(ctx context.Context, fluxNamespace string) error {
+	fluxNamespace = sq.fluxNamespace(fluxNamespace)
+
+	return ui.Step("🔄 | reconciling flux kustomization "+fluxNamespace, func() error {
+		cmd := util.NewCommand("flux").Args("reconcile", "kustomization", fluxNamespace, "--with-source", "--namespace", fluxNamespace)
+		if out, err := cmd.Run(ctx); err != nil {
+			return errors.Wrap(err, out)
+		}
+
+		return nil
+	})
+}
+
+// fluxNamespace resolves the flux namespace: the given value, else flux.namespace, else flux-system.
+func (sq *Squadron) fluxNamespace(namespace string) string {
+	if namespace == "" && sq.c.Flux != nil {
+		namespace = sq.c.Flux.Namespace
+	}
+
+	if namespace == "" {
+		namespace = "flux-system"
+	}
+
+	return namespace
 }
 
 // mergeFluxSpec deep merges src into dst. Unlike mergo, src values always win, false and empty included.
