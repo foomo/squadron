@@ -1,0 +1,12 @@
+version: '2.3'
+flux:
+  tags:
+    - oci://registry.example.com/flux/{{ .Squadron }}:latest
+squadron:
+  a:
+    u:
+      chart:
+        name: oci://ghcr.io/example/charts/u
+    v:
+      chart:
+        name: oci://ghcr.io/example/charts/v

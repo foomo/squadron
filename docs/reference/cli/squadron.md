@@ -23,6 +23,7 @@ Docker compose for kubernetes
 * [squadron config](/reference/cli/squadron_config.html)	 - generate and view the squadron config
 * [squadron diff](/reference/cli/squadron_diff.html)	 - shows the diff between the installed and local chart
 * [squadron down](/reference/cli/squadron_down.html)	 - uninstalls the squadron or given units
+* [squadron emit](/reference/cli/squadron_emit.html)	 - render units as resources for a GitOps tool (emitter: flux, flux-umbrella) and optionally build and push
 * [squadron list](/reference/cli/squadron_list.html)	 - list squadron units
 * [squadron push](/reference/cli/squadron_push.html)	 - pushes the squadron or given units
 * [squadron rollback](/reference/cli/squadron_rollback.html)	 - rolls back the squadron or given units

@@ -52,6 +52,7 @@ export default defineConfig({
 							{ text: "list", link: "/reference/cli/squadron_list" },
 							{ text: "config", link: "/reference/cli/squadron_config" },
 							{ text: "template", link: "/reference/cli/squadron_template" },
+							{ text: "emit", link: "/reference/cli/squadron_emit" },
 							{ text: "schema", link: "/reference/cli/squadron_schema" },
 							{
 								text: "completion",
