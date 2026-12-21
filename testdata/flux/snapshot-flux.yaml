@@ -1,21 +1,4 @@
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: charts-example-com-stable
-  namespace: command-operators
-spec:
-  interval: 10m
-  url: https://charts.example.com/stable
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: other-example-com-charts
-  namespace: command-operators
-spec:
-  interval: 10m
-  url: https://other.example.com/charts
----
+# crds/mongodb oci://registry.example.com/flux/command/crds-mongodb:latest oci://registry.example.com/flux/command/crds-mongodb:test
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -52,11 +35,11 @@ spec:
           fleet: command
           name: crds
           unit: mongodb
----
+# operators/grafana oci://registry.example.com/flux/command/operators-grafana:latest oci://registry.example.com/flux/command/operators-grafana:test
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: grafana-operator
+  name: grafana-operator-chart
   namespace: command-operators
   labels:
     squadron.foomo.org/squadron: operators
@@ -88,11 +71,9 @@ spec:
     disableWait: true
   upgrade:
     disableWait: true
-  dependsOn:
-    - name: crds-mongodb
   chartRef:
     kind: OCIRepository
-    name: grafana-operator
+    name: grafana-operator-chart
   values:
     extra:
       key: value
@@ -103,7 +84,7 @@ spec:
           fleet: command
           name: operators
           unit: grafana
----
+# operators/mongodb oci://registry.example.com/flux/command/operators-mongodb:latest oci://registry.example.com/flux/command/operators-mongodb:test
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -146,11 +127,11 @@ spec:
           name: operators
           unit: mongodb
     replicas: 1
----
+# storefinder/backend oci://registry.example.com/flux/command/storefinder-backend:latest oci://registry.example.com/flux/command/storefinder-backend:test
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: storefinder-backend
+  name: storefinder-backend-chart
   namespace: command-operators
   labels:
     squadron.foomo.org/squadron: storefinder
@@ -182,12 +163,9 @@ spec:
     disableWait: true
   upgrade:
     disableWait: true
-  dependsOn:
-    - name: grafana-operator
-    - name: operators-mongodb
   chartRef:
     kind: OCIRepository
-    name: storefinder-backend
+    name: storefinder-backend-chart
   values:
     extra:
       key: value
@@ -198,7 +176,7 @@ spec:
           fleet: command
           name: storefinder
           unit: backend
----
+# storefinder/frontend oci://registry.example.com/flux/command/storefinder-frontend:latest oci://registry.example.com/flux/command/storefinder-frontend:test
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -217,9 +195,6 @@ spec:
     disableWait: true
   upgrade:
     disableWait: true
-  dependsOn:
-    - name: grafana-operator
-    - name: operators-mongodb
   chart:
     spec:
       chart: frontend

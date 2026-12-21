@@ -4,7 +4,7 @@ title: "squadron emit"
 # Squadron CLI Reference
 ## squadron emit
 
-render units as resources for a GitOps tool (emitter: flux) and optionally build and push
+render units as resources for a GitOps tool (emitter: flux, flux-umbrella) and optionally build and push
 
 ```
 squadron emit [SQUADRON] [UNIT...] [flags]
@@ -14,7 +14,8 @@ squadron emit [SQUADRON] [UNIT...] [flags]
 
 ```
   squadron emit --emitter flux storefinder frontend backend --namespace demo -- --set global.foomo.squadron.fleet=demo
-  squadron emit --emitter flux --namespace demo --build --push --emitter-push-args --insecure-registry --emitter-flux-reconcile
+  squadron emit --emitter flux storefinder frontend --namespace demo --build --push --emitter-push-args --insecure-registry --emitter-flux-reconcile
+  squadron emit --emitter flux-umbrella --namespace demo --push --emitter-flux-reconcile
 ```
 
 ### Options
@@ -24,8 +25,8 @@ squadron emit [SQUADRON] [UNIT...] [flags]
       --bake-args stringArray                 additional docker buildx bake args
       --build[=true|false]                    builds or rebuilds units
       --build-args stringArray                additional docker buildx build args
-      --emitter string                        emitter to render the units for (flux)
-      --emitter-flux-reconcile[=true|false]   after the push, reconcile the flux-operator sync Kustomization (named after --emitter-namespace) with its source; needs cluster access
+      --emitter string                        emitter to render the units for: flux (one artifact per unit) or flux-umbrella (the objects that pull in the unit artifacts)
+      --emitter-flux-reconcile[=true|false]   after the push, reconcile with source: flux the umbrella Kustomization of each unit, flux-umbrella the flux-operator sync Kustomization (named after --emitter-namespace); needs cluster access
       --emitter-namespace string              namespace of the emitted objects (default: flux.namespace from the config, else flux-system)
       --emitter-push-args stringArray         additional emitter push args, after flux.pushArgs (flux push artifact, e.g. --insecure-registry)
   -h, --help[=true|false]                     help for emit

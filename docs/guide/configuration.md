@@ -45,17 +45,24 @@ squadron: # the squadrons → units tree
 `flux.namespace` sets the namespace of the rendered Flux objects (default `flux-system`). The `--emitter-namespace`
 flag wins over it.
 
-`flux.tags` lists the OCI artifact refs that `squadron emit --emitter flux --push` pushes the rendered objects to. Like build and
-bake tags, they are rendered as Go templates:
+`flux.tags` lists the OCI artifact refs that `squadron emit --emitter flux --push` pushes each unit's objects to. Like
+build and bake tags, they are rendered as Go templates with the config. After that, `{{ .Squadron }}` and `{{ .Unit }}`
+are rendered per unit, so every unit gets its own artifact. Two units that render to the same ref fail the run. The
+umbrella points each unit at its first ref, so make the first one stable (e.g. `latest`).
+
+`flux.umbrella.tags` lists the refs that `squadron emit --emitter flux-umbrella --push` pushes the umbrella to.
 
 ```yaml
 flux:
   namespace: <% .Vars.fleet %>-operators
   tags:
-    - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>:latest
-    - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>:<% env "GIT_SHA" %>
+    - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>/{{ .Squadron }}-{{ .Unit }}:latest
+    - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>/{{ .Squadron }}-{{ .Unit }}:<% env "GIT_SHA" %>
   pushArgs:
     - --insecure-registry  # e.g. a local plain HTTP registry
+  umbrella:
+    tags:
+      - oci://<% env "REGISTRY" %>/flux/<% .Vars.fleet %>:latest
 ```
 
 `flux.pushArgs` are passed to every `flux push artifact` call. Args from `--emitter-push-args` come after them, so
@@ -137,12 +144,12 @@ squadron:
       flux:
         timeout: 15m
         install:
-          disableWait: false  # wait until ready, so dependent units start after it
+          disableWait: false  # wait until ready, so units of lower priority start after it
 ```
 
 Notes:
 
-- Only `squadron emit --emitter flux` reads this field. Other commands ignore it.
+- Only `squadron emit --emitter flux` and `flux-umbrella` read this field. Other commands ignore it.
 - Keys are not validated. Flux rejects an invalid spec when it applies the HelmRelease.
 - Values are rendered as Go templates like the rest of the config.
 

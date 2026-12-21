@@ -28,10 +28,18 @@ type Config struct {
 type Flux struct {
 	// Namespace of the rendered flux objects (default: flux-system)
 	Namespace string `json:"namespace,omitempty" yaml:"namespace,omitempty"`
-	// OCI artifact references to push the rendered flux objects to (format: "oci://registry/repository:tag")
+	// OCI artifact references to push each unit's flux objects to (format: "oci://registry/repository:tag").
+	// Rendered per unit with {{ .Squadron }} and {{ .Unit }}; the umbrella points at the first one.
 	Tags []string `json:"tags,omitempty" yaml:"tags,omitempty"`
 	// Additional arguments passed to flux push artifact (e.g. "--insecure-registry")
 	PushArgs []string `json:"pushArgs,omitempty" yaml:"pushArgs,omitempty"`
+	// Umbrella artifact settings used by squadron emit --emitter flux-umbrella
+	Umbrella *FluxUmbrella `json:"umbrella,omitempty" yaml:"umbrella,omitempty"`
+}
+
+type FluxUmbrella struct {
+	// OCI artifact references to push the umbrella to (format: "oci://registry/repository:tag")
+	Tags []string `json:"tags,omitempty" yaml:"tags,omitempty"`
 }
 
 // JSONSchemaProperty type workaround

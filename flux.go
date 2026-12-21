@@ -49,13 +49,22 @@ type (
 		URL      string `yaml:"url"`
 	}
 	fluxOCIRepositorySpec struct {
-		Interval      string               `yaml:"interval"`
-		URL           string               `yaml:"url"`
-		Ref           fluxOCIRef           `yaml:"ref"`
-		LayerSelector fluxOCILayerSelector `yaml:"layerSelector"`
+		Interval      string                `yaml:"interval"`
+		URL           string                `yaml:"url"`
+		Ref           fluxOCIRef            `yaml:"ref"`
+		LayerSelector *fluxOCILayerSelector `yaml:"layerSelector,omitempty"`
 	}
 	fluxOCIRef struct {
-		SemVer string `yaml:"semver"`
+		Tag    string `yaml:"tag,omitempty"`
+		SemVer string `yaml:"semver,omitempty"`
+	}
+	fluxKustomizationSpec struct {
+		Interval  string    `yaml:"interval"`
+		Path      string    `yaml:"path"`
+		Prune     bool      `yaml:"prune"`
+		Wait      bool      `yaml:"wait"`
+		SourceRef fluxRef   `yaml:"sourceRef"`
+		DependsOn []fluxRef `yaml:"dependsOn,omitempty"`
 	}
 	fluxOCILayerSelector struct {
 		MediaType string `yaml:"mediaType"`
@@ -98,15 +107,97 @@ type (
 
 var fluxNameInvalidChars = regexp.MustCompile(`[^a-z0-9]+`)
 
-// Flux renders the selected units as Flux HelmRelease objects plus their chart sources.
+// FluxUnit is the rendered Flux artifact of one unit.
+type FluxUnit struct {
+	Squadron string
+	Unit     string
+	// Name is the release name; it also names the unit's OCIRepository and Kustomization in the umbrella.
+	Name     string
+	Priority int
+	// Tags are the flux.tags rendered for the unit.
+	Tags []string
+	YAML string
+}
+
+// Flux renders each selected unit as its own artifact: a HelmRelease, plus an OCIRepository for an OCI chart.
 // Release name and namespaces match what Up installs, so Flux adopts existing releases.
 // An empty fluxNamespace falls back to flux.namespace, then to flux-system.
-func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []string) (string, error) {
+func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []string) ([]FluxUnit, error) {
+	units, _, err := sq.fluxUnits(ctx, sq.fluxNamespace(fluxNamespace), helmArgs)
+
+	return units, err
+}
+
+// FluxUmbrella renders the objects that pull in the unit artifacts: the shared HelmRepositories, plus an
+// OCIRepository and a Kustomization per unit. Kustomizations depend on the next higher priority group, and
+// wait for it, like up installs priority groups one after the other. Units it leaves out are pruned.
+func (sq *Squadron) FluxUmbrella(ctx context.Context, fluxNamespace string) (string, error) {
 	fluxNamespace = sq.fluxNamespace(fluxNamespace)
 
-	sets, err := parseFluxSets(helmArgs)
+	units, repos, err := sq.fluxUnits(ctx, fluxNamespace, nil)
 	if err != nil {
 		return "", err
+	}
+
+	objects := repos
+
+	var (
+		group    []fluxRef // kustomizations of the current priority group
+		previous []fluxRef // kustomizations of the next higher priority group
+	)
+
+	for i, u := range units {
+		id := u.Squadron + "/" + u.Unit
+
+		if i > 0 && u.Priority != units[i-1].Priority {
+			previous, group = group, nil
+		}
+
+		group = append(group, fluxRef{Name: u.Name})
+
+		if len(u.Tags) == 0 {
+			return "", errors.New("missing flux.tags in config")
+		}
+
+		repository, tag, err := splitFluxTag(u.Tags[0])
+		if err != nil {
+			return "", errors.Wrap(err, id)
+		}
+
+		labels := map[string]string{fluxLabelSquadron: u.Squadron, fluxLabelUnit: u.Unit}
+		meta := fluxMeta{Name: u.Name, Namespace: fluxNamespace, Labels: labels}
+
+		objects = append(objects,
+			fluxObject{
+				APIVersion: "source.toolkit.fluxcd.io/v1",
+				Kind:       fluxKindOCIRepo,
+				Metadata:   meta,
+				Spec:       fluxOCIRepositorySpec{Interval: fluxInterval, URL: repository, Ref: fluxOCIRef{Tag: tag}},
+			},
+			fluxObject{
+				APIVersion: "kustomize.toolkit.fluxcd.io/v1",
+				Kind:       "Kustomization",
+				Metadata:   meta,
+				Spec: fluxKustomizationSpec{
+					Interval:  fluxInterval,
+					Path:      "./",
+					Prune:     true,
+					Wait:      true,
+					SourceRef: fluxRef{Kind: fluxKindOCIRepo, Name: u.Name},
+					DependsOn: slices.Clone(previous),
+				},
+			},
+		)
+	}
+
+	return encodeFluxObjects(objects)
+}
+
+// fluxUnits renders the unit artifacts, sorted by priority, and the HelmRepositories they reference.
+func (sq *Squadron) fluxUnits(ctx context.Context, fluxNamespace string, helmArgs []string) ([]FluxUnit, []fluxObject, error) {
+	sets, err := parseFluxSets(helmArgs)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	type one struct {
@@ -123,7 +214,7 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 			return nil
 		})
 	}); err != nil {
-		return "", err
+		return nil, nil, err
 	}
 
 	sort.SliceStable(all, func(i, j int) bool {
@@ -131,36 +222,48 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 	})
 
 	var (
-		repos    = map[string]string{} // name => url
-		names    = map[string]string{} // release name => unit id
-		objects  []fluxObject
-		group    []string // release names of the current priority group
-		previous []string // release names of the next higher priority group
+		repos = map[string]string{} // name => url
+		names = map[string]string{} // release name => unit id
+		refs  = map[string]string{} // artifact ref => unit id
+		units []FluxUnit
 	)
 
-	for i, a := range all {
+	for _, a := range all {
 		id := a.squadron + "/" + a.unit
 		u := a.item
 
-		if i > 0 && u.Priority != all[i-1].item.Priority {
-			previous, group = group, nil
-		}
-
 		if u.Kustomize != "" {
-			return "", errors.Errorf("%s: kustomize is unsupported for flux", id)
+			return nil, nil, errors.Errorf("%s: kustomize is unsupported for flux", id)
 		}
 
 		name := sq.getReleaseName(a.squadron, a.unit, u)
 		if other, ok := names[name]; ok {
-			return "", errors.Errorf("%s: release name %s already used by %s; flux objects share one namespace", id, name, other)
+			return nil, nil, errors.Errorf("%s: release name %s already used by %s; flux objects share one namespace", id, name, other)
 		}
 
 		names[name] = id
-		group = append(group, name)
+
+		var tags []string
+
+		if sq.c.Flux != nil {
+			for _, tag := range sq.c.Flux.Tags {
+				ref, err := util.RenderTemplateString(tag, map[string]any{"Squadron": a.squadron, "Unit": a.unit})
+				if err != nil {
+					return nil, nil, errors.Wrapf(err, "%s: failed to render flux tag %s", id, tag)
+				}
+
+				if other, ok := refs[ref]; ok {
+					return nil, nil, errors.Errorf("%s: flux tag %s already used by %s; use {{ .Squadron }} and {{ .Unit }} in flux.tags", id, ref, other)
+				}
+
+				refs[ref] = id
+				tags = append(tags, ref)
+			}
+		}
 
 		namespace, err := sq.Namespace(ctx, a.squadron, a.unit, u)
 		if err != nil {
-			return "", errors.Wrapf(err, "%s: failed to render namespace", id)
+			return nil, nil, errors.Wrapf(err, "%s: failed to render namespace", id)
 		}
 
 		spec := fluxHelmReleaseSpec{
@@ -168,33 +271,29 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 			ReleaseName:      name,
 			TargetNamespace:  namespace,
 			StorageNamespace: namespace,
-			// up runs helm without --wait; match it so dependsOn means installed, not ready
+			// up runs helm without --wait; match it so the umbrella's dependsOn means installed, not ready
 			Install: fluxInstall{CreateNamespace: true, DisableWait: true},
 			Upgrade: fluxUpgrade{DisableWait: true},
 		}
 
 		for _, arg := range u.HelmArgs {
 			if arg != fluxHelmArgSkipCRDs {
-				return "", errors.Errorf("%s: helm arg %q is unsupported for flux", id, arg)
+				return nil, nil, errors.Errorf("%s: helm arg %q is unsupported for flux", id, arg)
 			}
 
 			// upgrade.crds already defaults to Skip in flux
 			spec.Install.CRDs = fluxCRDsSkip
 		}
 
-		for _, dep := range previous {
-			spec.DependsOn = append(spec.DependsOn, fluxRef{Name: dep})
-		}
-
 		// values: roundtrip for a deep copy, so the shared global map is never mutated
 		valueBytes, err := u.ValuesYAML(sq.c.Global)
 		if err != nil {
-			return "", errors.Wrapf(err, "%s: failed to marshal values", id)
+			return nil, nil, errors.Wrapf(err, "%s: failed to marshal values", id)
 		}
 
 		values := map[string]any{}
 		if err := yaml.Unmarshal(valueBytes, &values); err != nil {
-			return "", errors.Wrapf(err, "%s: failed to unmarshal values", id)
+			return nil, nil, errors.Wrapf(err, "%s: failed to unmarshal values", id)
 		}
 
 		unitSets := append([][2]string{
@@ -203,7 +302,7 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 		}, sets...)
 		for _, set := range unitSets {
 			if err := setFluxValue(values, set[0], set[1]); err != nil {
-				return "", errors.Wrapf(err, "%s: failed to set value %s", id, set[0])
+				return nil, nil, errors.Wrapf(err, "%s: failed to set value %s", id, set[0])
 			}
 		}
 
@@ -211,15 +310,17 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 
 		labels := map[string]string{fluxLabelSquadron: a.squadron, fluxLabelUnit: a.unit}
 
+		var objects []fluxObject
+
 		switch chart := u.Chart; {
 		case strings.HasPrefix(chart.Repository, "http://"), strings.HasPrefix(chart.Repository, "https://"):
 			repoName, err := fluxRepositoryName(chart.Repository)
 			if err != nil {
-				return "", errors.Wrapf(err, "%s: invalid chart repository", id)
+				return nil, nil, errors.Wrapf(err, "%s: invalid chart repository", id)
 			}
 
 			if existing, ok := repos[repoName]; ok && existing != chart.Repository {
-				return "", errors.Errorf("%s: chart repositories %s and %s map to the same name %s", id, existing, chart.Repository, repoName)
+				return nil, nil, errors.Errorf("%s: chart repositories %s and %s map to the same name %s", id, existing, chart.Repository, repoName)
 			}
 
 			repos[repoName] = chart.Repository
@@ -236,22 +337,23 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 				version = "*"
 			}
 
-			ociSpec := fluxOCIRepositorySpec{
-				Interval:      fluxInterval,
-				URL:           chart.Name,
-				Ref:           fluxOCIRef{SemVer: version},
-				LayerSelector: fluxOCILayerSelector{MediaType: fluxHelmChartLayer, Operation: "copy"},
-			}
+			// the plain release name belongs to the umbrella's OCIRepository of the unit artifact
+			chartName := name + "-chart"
 
 			objects = append(objects, fluxObject{
 				APIVersion: "source.toolkit.fluxcd.io/v1",
 				Kind:       fluxKindOCIRepo,
-				Metadata:   fluxMeta{Name: name, Namespace: fluxNamespace, Labels: labels},
-				Spec:       ociSpec,
+				Metadata:   fluxMeta{Name: chartName, Namespace: fluxNamespace, Labels: labels},
+				Spec: fluxOCIRepositorySpec{
+					Interval:      fluxInterval,
+					URL:           chart.Name,
+					Ref:           fluxOCIRef{SemVer: version},
+					LayerSelector: &fluxOCILayerSelector{MediaType: fluxHelmChartLayer, Operation: "copy"},
+				},
 			})
-			spec.ChartRef = &fluxRef{Kind: fluxKindOCIRepo, Name: name}
+			spec.ChartRef = &fluxRef{Kind: fluxKindOCIRepo, Name: chartName}
 		default:
-			return "", errors.Errorf("%s: chart (name: %q, repository: %q) is unsupported for flux", id, chart.Name, chart.Repository)
+			return nil, nil, errors.Errorf("%s: chart (name: %q, repository: %q) is unsupported for flux", id, chart.Name, chart.Repository)
 		}
 
 		var releaseSpec any = spec
@@ -259,12 +361,12 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 		if u.Flux != nil {
 			specBytes, err := yaml.Marshal(spec)
 			if err != nil {
-				return "", errors.Wrapf(err, "%s: failed to marshal spec", id)
+				return nil, nil, errors.Wrapf(err, "%s: failed to marshal spec", id)
 			}
 
 			specMap := map[string]any{}
 			if err := yaml.Unmarshal(specBytes, &specMap); err != nil {
-				return "", errors.Wrapf(err, "%s: failed to unmarshal spec", id)
+				return nil, nil, errors.Wrapf(err, "%s: failed to unmarshal spec", id)
 			}
 
 			mergeFluxSpec(specMap, u.Flux)
@@ -277,9 +379,23 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 			Metadata:   fluxMeta{Name: name, Namespace: fluxNamespace, Labels: labels},
 			Spec:       releaseSpec,
 		})
+
+		out, err := encodeFluxObjects(objects)
+		if err != nil {
+			return nil, nil, errors.Wrapf(err, "%s: failed to encode flux objects", id)
+		}
+
+		units = append(units, FluxUnit{
+			Squadron: a.squadron,
+			Unit:     a.unit,
+			Name:     name,
+			Priority: u.Priority,
+			Tags:     tags,
+			YAML:     out,
+		})
 	}
 
-	// helm repositories first, sorted by name
+	// helm repositories, sorted by name
 	repoNames := make([]string, 0, len(repos))
 	for repoName := range repos {
 		repoNames = append(repoNames, repoName)
@@ -297,32 +413,60 @@ func (sq *Squadron) Flux(ctx context.Context, fluxNamespace string, helmArgs []s
 		})
 	}
 
-	var buf bytes.Buffer
-
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-
-	for _, o := range append(sources, objects...) {
-		if err := enc.Encode(o); err != nil {
-			return "", err
-		}
-	}
-
-	if err := enc.Close(); err != nil {
-		return "", err
-	}
-
-	return buf.String(), nil
+	return units, sources, nil
 }
 
-// PushFlux pushes the rendered flux objects as OCI artifact to every ref in flux.tags, using the flux CLI.
-// Source and revision come from the git repository, when there is one. Arguments from flux.pushArgs come
-// first, then pushArgs; each entry is split on spaces like docker push args.
-func (sq *Squadron) PushFlux(ctx context.Context, out string, pushArgs []string) error {
+// PushFlux pushes each unit artifact to its rendered flux.tags, using the flux CLI.
+func (sq *Squadron) PushFlux(ctx context.Context, units []FluxUnit, pushArgs []string) error {
 	if sq.c.Flux == nil || len(sq.c.Flux.Tags) == 0 {
 		return errors.New("missing flux.tags in config")
 	}
 
+	for _, u := range units {
+		if err := sq.pushFluxArtifact(ctx, u.YAML, u.Tags, pushArgs); err != nil {
+			return errors.Wrap(err, u.Squadron+"/"+u.Unit)
+		}
+	}
+
+	return nil
+}
+
+// PushFluxUmbrella pushes the umbrella artifact to every ref in flux.umbrella.tags, using the flux CLI.
+func (sq *Squadron) PushFluxUmbrella(ctx context.Context, out string, pushArgs []string) error {
+	if sq.c.Flux == nil || sq.c.Flux.Umbrella == nil || len(sq.c.Flux.Umbrella.Tags) == 0 {
+		return errors.New("missing flux.umbrella.tags in config")
+	}
+
+	return sq.pushFluxArtifact(ctx, out, sq.c.Flux.Umbrella.Tags, pushArgs)
+}
+
+// ReconcileFlux makes Flux fetch the pushed unit artifacts and apply them now, through the umbrella's
+// Kustomization of each unit. Needs access to the cluster of the current kube context.
+func (sq *Squadron) ReconcileFlux(ctx context.Context, fluxNamespace string, units []FluxUnit) error {
+	fluxNamespace = sq.fluxNamespace(fluxNamespace)
+
+	for _, u := range units {
+		if err := reconcileFluxKustomization(ctx, u.Name, fluxNamespace); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ReconcileFluxUmbrella makes Flux fetch the pushed umbrella and apply it now. flux-operator names the source
+// and Kustomization of a FluxInstance sync after the FluxInstance namespace, which is the namespace the objects
+// are rendered into. Needs access to the cluster of the current kube context.
+func (sq *Squadron) ReconcileFluxUmbrella(ctx context.Context, fluxNamespace string) error {
+	fluxNamespace = sq.fluxNamespace(fluxNamespace)
+
+	return reconcileFluxKustomization(ctx, fluxNamespace, fluxNamespace)
+}
+
+// pushFluxArtifact pushes out as OCI artifact to every tag. Source and revision come from the git repository,
+// when there is one. Arguments from flux.pushArgs come first, then pushArgs; each entry is split on spaces like
+// docker push args.
+func (sq *Squadron) pushFluxArtifact(ctx context.Context, out string, tags, pushArgs []string) error {
 	dir, err := os.MkdirTemp("", "squadron-flux-")
 	if err != nil {
 		return err
@@ -346,7 +490,7 @@ func (sq *Squadron) PushFlux(ctx context.Context, out string, pushArgs []string)
 		extraArgs = append(extraArgs, strings.Split(arg, " ")...)
 	}
 
-	for _, tag := range sq.c.Flux.Tags {
+	for _, tag := range tags {
 		if err := ui.Step("📦 | pushing flux artifact "+tag, func() error {
 			cmd := util.NewCommand("flux").Args("push", "artifact", tag, "--path", dir).Args(gitArgs...).Args(extraArgs...)
 			if out, err := cmd.Run(ctx); err != nil {
@@ -362,20 +506,45 @@ func (sq *Squadron) PushFlux(ctx context.Context, out string, pushArgs []string)
 	return nil
 }
 
-// ReconcileFlux makes Flux fetch the pushed artifact and apply it now. flux-operator names the source and
-// Kustomization of a FluxInstance sync after the FluxInstance namespace, which is the namespace the objects
-// are rendered into. Needs access to the cluster of the current kube context.
-func (sq *Squadron) ReconcileFlux(ctx context.Context, fluxNamespace string) error {
-	fluxNamespace = sq.fluxNamespace(fluxNamespace)
-
-	return ui.Step("🔄 | reconciling flux kustomization "+fluxNamespace, func() error {
-		cmd := util.NewCommand("flux").Args("reconcile", "kustomization", fluxNamespace, "--with-source", "--namespace", fluxNamespace)
+func reconcileFluxKustomization(ctx context.Context, name, namespace string) error {
+	return ui.Step("🔄 | reconciling flux kustomization "+name, func() error {
+		cmd := util.NewCommand("flux").Args("reconcile", "kustomization", name, "--with-source", "--namespace", namespace)
 		if out, err := cmd.Run(ctx); err != nil {
 			return errors.Wrap(err, out)
 		}
 
 		return nil
 	})
+}
+
+// encodeFluxObjects renders objects as one multi document yaml.
+func encodeFluxObjects(objects []fluxObject) (string, error) {
+	var buf bytes.Buffer
+
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+
+	for _, o := range objects {
+		if err := enc.Encode(o); err != nil {
+			return "", err
+		}
+	}
+
+	if err := enc.Close(); err != nil {
+		return "", err
+	}
+
+	return buf.String(), nil
+}
+
+// splitFluxTag splits an artifact ref (oci://registry/repository:tag) into repository url and tag.
+func splitFluxTag(ref string) (string, string, error) {
+	i := strings.LastIndex(ref, ":")
+	if i <= strings.LastIndex(ref, "/") {
+		return "", "", errors.Errorf("flux tag %s has no tag", ref)
+	}
+
+	return ref[:i], ref[i+1:], nil
 }
 
 // fluxNamespace resolves the flux namespace: the given value, else flux.namespace, else flux-system.

@@ -434,7 +434,7 @@
             "type": "string"
           },
           "type": "array",
-          "description": "OCI artifact references to push the rendered flux objects to (format: \"oci://registry/repository:tag\")"
+          "description": "OCI artifact references to push each unit's flux objects to (format: \"oci://registry/repository:tag\").\nRendered per unit with {{ .Squadron }} and {{ .Unit }}; the umbrella points at the first one."
         },
         "pushArgs": {
           "items": {
@@ -442,6 +442,23 @@
           },
           "type": "array",
           "description": "Additional arguments passed to flux push artifact (e.g. \"--insecure-registry\")"
+        },
+        "umbrella": {
+          "$ref": "#/$defs/FluxUmbrella",
+          "description": "Umbrella artifact settings used by squadron emit --emitter flux-umbrella"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "FluxUmbrella": {
+      "properties": {
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "OCI artifact references to push the umbrella to (format: \"oci://registry/repository:tag\")"
         }
       },
       "additionalProperties": false,

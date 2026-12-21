@@ -9,10 +9,13 @@ global:
 flux:
   namespace: <% .Vars.fleet %>-operators
   tags:
-    - oci://registry.example.com/flux/<% .Vars.fleet %>:latest
-    - oci://registry.example.com/flux/<% .Vars.fleet %>:<% .Global.env %>
+    - oci://registry.example.com/flux/<% .Vars.fleet %>/{{ .Squadron }}-{{ .Unit }}:latest
+    - oci://registry.example.com/flux/<% .Vars.fleet %>/{{ .Squadron }}-{{ .Unit }}:<% .Global.env %>
   pushArgs:
     - --insecure-registry
+  umbrella:
+    tags:
+      - oci://registry.example.com/flux/<% .Vars.fleet %>:latest
 
 squadron:
   crds:

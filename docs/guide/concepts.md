@@ -72,36 +72,62 @@ The build and deploy stages run concurrently across units where possible, and
 
 `squadron emit --emitter flux` renders the selected units as [Flux](https://fluxcd.io) objects
 instead of running Helm, so Flux can take over the releases `squadron up`
-installed. Per unit it emits a `HelmRelease` with the same release name,
-target namespace and storage namespace that `up` uses, plus its chart source:
+installed. Each unit becomes its own artifact. It holds a `HelmRelease` with the
+same release name, target namespace and storage namespace that `up` uses, plus
+the chart source when the chart is an OCI chart:
 
-- `chart.repository: https://…` → one shared `HelmRepository` per URL.
-- `chart.name: oci://…` (no repository) → one `OCIRepository` per unit,
-  selecting `chart.version` as a semver range (`*` when empty).
+- `chart.repository: https://…` → a `HelmRepository` per URL, shared by all
+  units, so it goes into the umbrella (see below).
+- `chart.name: oci://…` (no repository) → an `OCIRepository` named
+  `<release>-chart` in the unit artifact, selecting `chart.version` as a semver
+  range (`*` when empty).
 
 Values include `global` and `global.foomo.squadron.{name,unit}`; pass extra
 values with `-- --set key=value` (one plain pair per `--set`, no lists, commas
-or escapes). Units depend on every unit of the next higher `priority` via
-`dependsOn`. Like `up`, releases do not wait for resources to become ready
-(`disableWait`), so `dependsOn` means "installed". All objects go into
-one namespace (`--emitter-namespace`, else `flux.namespace`, else `flux-system`),
-so release names must be unique across all selected units.
+or escapes). Like `up`, releases do not wait for resources to become ready
+(`disableWait`). All objects go into one namespace (`--emitter-namespace`, else
+`flux.namespace`, else `flux-system`), so release names must be unique across
+all units.
 
 Override the generated spec per unit with the `flux` field (see
 [configuration](./configuration.md#unit-flux)).
 
-Like `up`, `emit` builds images with `--bake` and `--build`. With `--push` it
-pushes the units' images first (`--push-args` go to `docker push`), then the
-rendered objects as an OCI artifact to every ref in `flux.tags` (see
-[configuration](./configuration.md#flux-artifact)). The artifact push runs
-`flux push artifact`, so the [Flux CLI](https://fluxcd.io/flux/cmd/) must be
-installed; pass extra args to it with `--emitter-push-args`. Source and
-revision come from the git repository. The objects are rendered before any
-build or push, so a config error stops the run early.
+### Umbrella
 
-Add `--emitter-flux-reconcile` to make Flux apply the new artifact at once
-instead of at its next sync interval. It runs `flux reconcile kustomization
-<namespace> --with-source -n <namespace>` with the emitter namespace: flux-operator
+`squadron emit --emitter flux-umbrella` renders the objects that pull in the
+unit artifacts: the shared `HelmRepository` objects, plus an `OCIRepository`
+and a `Kustomization` per unit. The `OCIRepository` points at the unit's first
+ref in `flux.tags`. A `Kustomization` depends on every unit of the next higher
+`priority` and waits for it, so `priority` orders the installs like in `up`.
+The umbrella prunes every unit it does not list, so render it without a unit
+filter.
+
+Because each unit has its own artifact, a filtered emit updates only those
+units:
+
+1. Bootstrap once: `squadron emit --emitter flux-umbrella --push`, and point the
+   FluxInstance `sync` at the umbrella ref in `flux.umbrella.tags`.
+2. Deploy: `squadron emit --emitter flux --build --push [SQUADRON] [UNIT...]`
+   pushes only the artifacts of those units.
+3. Push the umbrella again when units or chart repositories change.
+
+### Push and reconcile
+
+Like `up`, `emit --emitter flux` builds images with `--bake` and `--build`. With
+`--push` it pushes the units' images first (`--push-args` go to `docker push`),
+then each unit artifact to its refs from `flux.tags` (see
+[configuration](./configuration.md#flux-artifact)). `--emitter flux-umbrella`
+builds nothing (`--bake` and `--build` fail) and pushes the umbrella to
+`flux.umbrella.tags`. The artifact push runs `flux push artifact`, so the
+[Flux CLI](https://fluxcd.io/flux/cmd/) must be installed; pass extra args to it
+with `--emitter-push-args`. Source and revision come from the git repository.
+The objects are rendered before any build or push, so a config error stops the
+run early.
+
+Add `--emitter-flux-reconcile` to make Flux apply the new artifacts at once
+instead of at their next sync interval. With `flux` it runs `flux reconcile
+kustomization <release> --with-source -n <namespace>` for each unit's umbrella
+Kustomization. With `flux-umbrella` it reconciles `<namespace>`: flux-operator
 names the source and Kustomization of a FluxInstance `sync` after the
 FluxInstance namespace (unless `spec.sync.name` is set). This needs access to
 the cluster of the current kube context; in CI without cluster credentials, use
