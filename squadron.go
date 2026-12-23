@@ -32,6 +32,8 @@ import (
 
 const (
 	errHelmReleaseNotFound = "Error: release: not found"
+	// errorContextLines is the number of source lines shown around an error
+	errorContextLines = 5
 )
 
 type Squadron struct {
@@ -1126,7 +1128,7 @@ func (sq *Squadron) Template(ctx context.Context, helmArgs []string, parallel in
 func (sq *Squadron) mergeConfigFiles(ctx context.Context) error {
 	mergedFiles, err := conflate.FromFiles(sq.files...)
 	if err != nil {
-		return errors.Wrap(err, "failed to conflate files")
+		return errors.Wrap(err, "failed to conflate files"+conflateErrorContext(sq.files))
 	}
 
 	fileBytes, err := mergedFiles.MarshalYAML()
@@ -1135,8 +1137,7 @@ func (sq *Squadron) mergeConfigFiles(ctx context.Context) error {
 	}
 
 	if err := yaml.Unmarshal(fileBytes, &sq.c); err != nil {
-		ui.Error(string(fileBytes))
-		return errors.Wrap(err, "failed to unmarshal yaml")
+		return wrapSource(err, "failed to unmarshal yaml", string(fileBytes), func(s string) string { return s })
 	}
 
 	if sq.c.Version != config.Version {
@@ -1155,6 +1156,41 @@ func (sq *Squadron) mergeConfigFiles(ctx context.Context) error {
 	sq.config = string(value)
 
 	return nil
+}
+
+// conflateErrorContext returns the name of the first file that fails to load
+// and, for yaml syntax errors, the lines around the reported line.
+func conflateErrorContext(files []string) string {
+	for _, file := range files {
+		_, err := conflate.FromFiles(file)
+		if err == nil {
+			continue
+		}
+
+		ret := " in " + file
+
+		if source, readErr := os.ReadFile(file); readErr == nil {
+			if snippet := util.SourceContext(err.Error(), source, errorContextLines); snippet != "" {
+				ret += ":\n" + snippet
+			}
+		}
+
+		return ret
+	}
+
+	return ""
+}
+
+// wrapSource wraps err with msg and the lines of source around the line the
+// error refers to. Without such a line it prints the whole source instead.
+func wrapSource(err error, msg, source string, highlight func(string) string) error {
+	if snippet := util.SourceContext(msg+"\n"+err.Error(), []byte(source), errorContextLines); snippet != "" {
+		return errors.Wrap(err, msg+":\n"+snippet)
+	}
+
+	ui.Error(highlight(source))
+
+	return errors.Wrap(err, msg)
 }
 
 func (sq *Squadron) renderConfig(ctx context.Context) error {
@@ -1183,19 +1219,17 @@ func (sq *Squadron) renderConfig(ctx context.Context) error {
 
 	out1, err := templatex.ExecuteFileTemplate(ctx, sq.config, tv, false)
 	if err != nil {
-		return errors.Wrapf(err, "failed to execute initial file template\n%s", util.Highlight(sq.config))
+		return wrapSource(err, "failed to execute initial file template", sq.config, util.Highlight)
 	}
 
 	// re-execute for rendering copied values
 	out2, err := templatex.ExecuteFileTemplate(ctx, string(out1), tv, false)
 	if err != nil {
-		ui.Error(util.Highlight(string(out1)))
-		return errors.Wrap(err, "failed to re-execute initial file template")
+		return wrapSource(err, "failed to re-execute initial file template", string(out1), util.Highlight)
 	}
 
 	if err := yaml.Unmarshal(out2, &vars); err != nil {
-		ui.Error(util.Highlight(string(out2)))
-		return errors.Wrap(err, "failed to unmarshal vars")
+		return wrapSource(err, "failed to unmarshal vars", string(out2), util.Highlight)
 	}
 
 	// execute again with loaded template vars
@@ -1214,13 +1248,11 @@ func (sq *Squadron) renderConfig(ctx context.Context) error {
 
 	out3, err := templatex.ExecuteFileTemplate(ctx, sq.config, tv, true)
 	if err != nil {
-		ui.Error(util.Highlight(sq.config))
-		return errors.Wrap(err, "failed to execute second file template")
+		return wrapSource(err, "failed to execute second file template", sq.config, util.Highlight)
 	}
 
 	if err := yaml.Unmarshal(out3, &sq.c); err != nil {
-		ui.Error(util.Highlight(string(out3)))
-		return errors.Wrap(err, "failed to unmarshal vars")
+		return wrapSource(err, "failed to unmarshal vars", string(out3), util.Highlight)
 	}
 
 	sq.config = string(out3)
@@ -1376,6 +1408,11 @@ func (sq *Squadron) bake(ctx context.Context, bakefile []byte, args []string) er
 			return err
 		}
 
+		// only an hcl error refers to the bakefile, build logs can contain e.g. `bash: line 1:`
+		if strings.Contains(out, ".hcl:") {
+			return wrapSource(err, out, string(bakefile)+"\n", util.HighlightHCL)
+		}
+
 		ui.Error(util.HighlightHCL(string(bakefile) + "\n"))
 
 		return errors.Wrap(err, out)
@@ -1424,8 +1461,7 @@ func (sq *Squadron) bakeTargets(ctx context.Context, bakefile []byte, args []str
 
 		// without a failed target the bake definition itself is broken
 		if len(failed) == 0 {
-			ui.Error(util.HighlightHCL(string(bakefile) + "\n"))
-			return errors.Wrap(err, progress.Output())
+			return wrapSource(err, progress.Output(), string(bakefile)+"\n", util.HighlightHCL)
 		}
 
 		for i, target := range failed {
