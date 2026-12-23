@@ -25,7 +25,7 @@ In JSON format progress is not rendered and stdout holds exactly one document:
 | Command                                            | JSON result                                        |
 |----------------------------------------------------|----------------------------------------------------|
 | `version`                                          | `{"version": "..."}`                               |
-| `list`                                             | `[{"name", "units": [{"name", "tags", "chart", "priority", "builds", "bakes"}]}]` |
+| `list`                                             | `[{"name", "units": [{"name", "tags", "chart", "priority", "builds", "bakes"}]}]`; unit fields beyond `name` only with the matching `--with-*` flag |
 | `config`                                           | The merged config                                  |
 | `schema`                                           | The JSON schema                                    |
 | `template`                                         | `{"output": "..."}`                                |
