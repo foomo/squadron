@@ -9,16 +9,16 @@ actionlint = "1.7.12"
 # https://mise-tools.jdx.dev/tools/bun
 bun = "1.4.5"
 # https://mise-tools.jdx.dev/tools/biome
-biome = "2.6.10"
+biome = "2.6.11"
 # https://mise-tools.jdx.dev/tools/lefthook
-lefthook = "2.3.1"
+lefthook = "2.3.3"
 # https://mise-tools.jdx.dev/tools/golangci-lint
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 # https://mise-tools.jdx.dev/tools/goreleaser
-goreleaser = "2.20.5"
+goreleaser = "2.20.6"
 # https://mise-tools.jdx.dev/tools/gotestsum
 gotestsum = "1.13.0"
 # https://github.com/oligot/go-mod-upgrade/releases
 "github:oligot/go-mod-upgrade" = "0.13.0"
 # https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck?tab=versions
-"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
