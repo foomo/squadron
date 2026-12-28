@@ -1,0 +1,182 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: charts-example-com-stable
+  namespace: command-operators
+spec:
+  interval: 10m
+  url: https://charts.example.com/stable
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: other-example-com-charts
+  namespace: command-operators
+spec:
+  interval: 10m
+  url: https://other.example.com/charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: crds-mongodb
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: crds
+    squadron.foomo.org/unit: mongodb
+spec:
+  interval: 10m
+  url: oci://registry.example.com/flux/command/crds-mongodb
+  ref:
+    tag: latest
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: crds-mongodb
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: crds
+    squadron.foomo.org/unit: mongodb
+spec:
+  interval: 10m
+  path: ./
+  prune: true
+  wait: true
+  sourceRef:
+    kind: OCIRepository
+    name: crds-mongodb
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: grafana-operator
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: operators
+    squadron.foomo.org/unit: grafana
+spec:
+  interval: 10m
+  url: oci://registry.example.com/flux/command/operators-grafana
+  ref:
+    tag: latest
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: grafana-operator
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: operators
+    squadron.foomo.org/unit: grafana
+spec:
+  interval: 10m
+  path: ./
+  prune: true
+  wait: true
+  sourceRef:
+    kind: OCIRepository
+    name: grafana-operator
+  dependsOn:
+    - name: crds-mongodb
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: operators-mongodb
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: operators
+    squadron.foomo.org/unit: mongodb
+spec:
+  interval: 10m
+  url: oci://registry.example.com/flux/command/operators-mongodb
+  ref:
+    tag: latest
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: operators-mongodb
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: operators
+    squadron.foomo.org/unit: mongodb
+spec:
+  interval: 10m
+  path: ./
+  prune: true
+  wait: true
+  sourceRef:
+    kind: OCIRepository
+    name: operators-mongodb
+  dependsOn:
+    - name: crds-mongodb
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: storefinder-backend
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: storefinder
+    squadron.foomo.org/unit: backend
+spec:
+  interval: 10m
+  url: oci://registry.example.com/flux/command/storefinder-backend
+  ref:
+    tag: latest
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: storefinder-backend
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: storefinder
+    squadron.foomo.org/unit: backend
+spec:
+  interval: 10m
+  path: ./
+  prune: true
+  wait: true
+  sourceRef:
+    kind: OCIRepository
+    name: storefinder-backend
+  dependsOn:
+    - name: grafana-operator
+    - name: operators-mongodb
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: storefinder-frontend
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: storefinder
+    squadron.foomo.org/unit: frontend
+spec:
+  interval: 10m
+  url: oci://registry.example.com/flux/command/storefinder-frontend
+  ref:
+    tag: latest
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: storefinder-frontend
+  namespace: command-operators
+  labels:
+    squadron.foomo.org/squadron: storefinder
+    squadron.foomo.org/unit: frontend
+spec:
+  interval: 10m
+  path: ./
+  prune: true
+  wait: true
+  sourceRef:
+    kind: OCIRepository
+    name: storefinder-frontend
+  dependsOn:
+    - name: grafana-operator
+    - name: operators-mongodb

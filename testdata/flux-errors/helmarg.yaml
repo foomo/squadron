@@ -1,0 +1,8 @@
+version: '2.3'
+squadron:
+  s:
+    u:
+      helmArgs:
+        - --atomic
+      chart:
+        name: oci://ghcr.io/example/charts/u

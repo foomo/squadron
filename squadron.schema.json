@@ -402,6 +402,10 @@
           "type": "object",
           "description": "Global builds that can be referenced as dependencies"
         },
+        "flux": {
+          "$ref": "#/$defs/Flux",
+          "description": "Flux emitter settings used by squadron emit --emitter flux"
+        },
         "squadron": {
           "additionalProperties": {
             "additionalProperties": {
@@ -418,6 +422,47 @@
       "required": [
         "version"
       ]
+    },
+    "Flux": {
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "description": "Namespace of the rendered flux objects (default: flux-system)"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "OCI artifact references to push each unit's flux objects to (format: \"oci://registry/repository:tag\").\nRendered per unit with {{ .Squadron }} and {{ .Unit }}; the umbrella points at the first one."
+        },
+        "pushArgs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Additional arguments passed to flux push artifact (e.g. \"--insecure-registry\")"
+        },
+        "umbrella": {
+          "$ref": "#/$defs/FluxUmbrella",
+          "description": "Umbrella artifact settings used by squadron emit --emitter flux-umbrella"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "FluxUmbrella": {
+      "properties": {
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "OCI artifact references to push the umbrella to (format: \"oci://registry/repository:tag\")"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
     },
     "Tags": {
       "items": {
@@ -468,6 +513,10 @@
           },
           "type": "array",
           "description": "Additional arguments passed to helm upgrade, diff and template"
+        },
+        "flux": {
+          "type": "object",
+          "description": "Flux HelmRelease spec overrides, deep merged into the spec rendered by squadron emit --emitter flux"
         },
         "builds": {
           "additionalProperties": {

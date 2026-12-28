@@ -1,6 +1,7 @@
 package squadron_test
 
 import (
+	"os"
 	"path"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/foomo/squadron"
 	"github.com/foomo/squadron/internal/testutils"
 	"github.com/foomo/squadron/internal/util"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -181,4 +183,136 @@ func runTestConfig(t *testing.T, name string, files []string, squadronName strin
 		require.NoError(t, err)
 		testutils.Snapshot(t, path.Join("testdata", name, "snapshop-bakefile.hcl"), string(bakefile))
 	})
+}
+
+func TestFlux(t *testing.T) {
+	testingx.Tags(t, tagx.Short)
+
+	var cwd string
+
+	ctx := t.Context()
+	require.NoError(t, util.ValidatePath(".", &cwd))
+
+	sq := squadron.New(cwd, "test-{{.Squadron}}", []string{path.Join("testdata", "flux", "squadron.yaml")})
+	require.NoError(t, sq.MergeConfigFiles(ctx))
+	require.NoError(t, sq.FilterConfig(ctx, "", nil, nil))
+	require.NoError(t, sq.RenderConfig(ctx))
+
+	// compare as plain string: testutils.Snapshot only compares the first yaml document
+	snapshot := func(name, out string) {
+		golden := path.Join("testdata", "flux", name)
+		if *testutils.UpdateFlag {
+			require.NoError(t, os.WriteFile(golden, []byte(out), 0600))
+		}
+
+		expected, err := os.ReadFile(golden)
+		require.NoError(t, err)
+		require.Equal(t, string(expected), out)
+	}
+
+	// empty flux namespace: flux.namespace from the config
+	units, err := sq.Flux(ctx, "", []string{"--set", "global.foomo.squadron.fleet=command", "--set=extra.key=value"})
+	require.NoError(t, err)
+
+	var out string
+	for _, u := range units {
+		out += "# " + u.Squadron + "/" + u.Unit + " " + strings.Join(u.Tags, " ") + "\n" + u.YAML
+	}
+
+	snapshot("snapshot-flux.yaml", out)
+
+	// flux.tags is rendered with the config templates, then per unit
+	assert.Equal(t, []string{
+		"oci://registry.example.com/flux/command/crds-mongodb:latest",
+		"oci://registry.example.com/flux/command/crds-mongodb:test",
+	}, units[0].Tags)
+
+	umbrella, err := sq.FluxUmbrella(ctx, "")
+	require.NoError(t, err)
+	snapshot("snapshot-flux-umbrella.yaml", umbrella)
+
+	// the flux namespace argument wins over flux.namespace
+	units, err = sq.Flux(ctx, "other", nil)
+	require.NoError(t, err)
+	assert.Contains(t, units[0].YAML, "namespace: other\n")
+	assert.NotContains(t, units[0].YAML, "namespace: command-operators")
+}
+
+func TestFluxErrors(t *testing.T) {
+	testingx.Tags(t, tagx.Short)
+
+	tests := []struct {
+		file     string
+		helmArgs []string
+		err      string
+	}{
+		{file: "file.yaml", err: "is unsupported for flux"},
+		{file: "kustomize.yaml", err: "kustomize is unsupported for flux"},
+		{file: "helmarg.yaml", err: `helm arg "--atomic" is unsupported for flux`},
+		{file: "helmarg.yaml", helmArgs: []string{"--atomic"}, err: "unsupported passthrough arg for flux: --atomic"},
+		{file: "helmarg.yaml", helmArgs: []string{"--set", "novalue"}, err: "invalid --set value"},
+		{file: "helmarg.yaml", helmArgs: []string{"--set", "a=1,b=2"}, err: "unsupported --set syntax for flux"},
+		{file: "helmarg.yaml", helmArgs: []string{"--set", "a[0]=1"}, err: "unsupported --set syntax for flux"},
+		{file: "duplicate-name.yaml", err: "release name app already used by a/u"},
+		{file: "repo-name.yaml", err: "map to the same name charts-example-com-x"},
+		{file: "duplicate-tag.yaml", err: "flux tag oci://registry.example.com/flux/a:latest already used by a/u"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.err, func(tt *testing.T) {
+			var cwd string
+
+			ctx := tt.Context()
+			require.NoError(tt, util.ValidatePath(".", &cwd))
+
+			sq := squadron.New(cwd, "default", []string{path.Join("testdata", "flux-errors", test.file)})
+			require.NoError(tt, sq.MergeConfigFiles(ctx))
+			require.NoError(tt, sq.RenderConfig(ctx))
+
+			_, err := sq.Flux(ctx, "flux-system", test.helmArgs)
+			require.ErrorContains(tt, err, test.err)
+		})
+	}
+}
+
+func TestPushFluxMissingTags(t *testing.T) {
+	testingx.Tags(t, tagx.Short)
+
+	var cwd string
+
+	ctx := t.Context()
+	require.NoError(t, util.ValidatePath(".", &cwd))
+
+	sq := squadron.New(cwd, "default", []string{path.Join("testdata", "flux-errors", "helmarg.yaml")})
+	require.NoError(t, sq.MergeConfigFiles(ctx))
+	require.ErrorContains(t, sq.PushFlux(ctx, nil, nil), "missing flux.tags in config")
+	require.ErrorContains(t, sq.PushFluxUmbrella(ctx, "", nil), "missing flux.umbrella.tags in config")
+}
+
+func TestFluxUmbrellaErrors(t *testing.T) {
+	testingx.Tags(t, tagx.Short)
+
+	tests := []struct {
+		file string
+		err  string
+	}{
+		{file: "no-tags.yaml", err: "missing flux.tags in config"},
+		{file: "missing-tag.yaml", err: "flux tag oci://registry.example.com/flux/a-u has no tag"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.err, func(tt *testing.T) {
+			var cwd string
+
+			ctx := tt.Context()
+			require.NoError(tt, util.ValidatePath(".", &cwd))
+
+			sq := squadron.New(cwd, "default", []string{path.Join("testdata", "flux-errors", test.file)})
+			require.NoError(tt, sq.MergeConfigFiles(ctx))
+			require.NoError(tt, sq.RenderConfig(ctx))
+
+			_, err := sq.FluxUmbrella(ctx, "flux-system")
+			require.ErrorContains(tt, err, test.err)
+		})
+	}
 }

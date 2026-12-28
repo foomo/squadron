@@ -1,0 +1,65 @@
+version: '2.3'
+
+vars:
+  fleet: command
+
+global:
+  env: test
+
+flux:
+  namespace: <% .Vars.fleet %>-operators
+  tags:
+    - oci://registry.example.com/flux/<% .Vars.fleet %>/{{ .Squadron }}-{{ .Unit }}:latest
+    - oci://registry.example.com/flux/<% .Vars.fleet %>/{{ .Squadron }}-{{ .Unit }}:<% .Global.env %>
+  pushArgs:
+    - --insecure-registry
+  umbrella:
+    tags:
+      - oci://registry.example.com/flux/<% .Vars.fleet %>:latest
+
+squadron:
+  crds:
+    mongodb:
+      priority: 2000
+      chart:
+        name: mongodb-crds
+        repository: https://charts.example.com/stable
+        version: 1.0.0
+  operators:
+    mongodb:
+      priority: 1000
+      helmArgs:
+        - --skip-crds
+      flux:
+        timeout: 15m
+        install:
+          disableWait: false
+        dependsOn:
+          - name: crds-mongodb
+            namespace: flux-system
+      chart:
+        name: mongodb-operator
+        repository: https://charts.example.com/stable
+        version: 2.0.0
+      values:
+        replicas: 1
+    grafana:
+      priority: 1000
+      name: grafana-operator
+      namespace: monitoring
+      chart:
+        name: oci://ghcr.io/example/charts/grafana-operator
+        version: v5.0.0
+  storefinder:
+    frontend:
+      chart:
+        name: frontend
+        repository: https://other.example.com/charts
+      values:
+        global:
+          own: value
+        image:
+          tag: latest
+    backend:
+      chart:
+        name: oci://ghcr.io/example/charts/backend

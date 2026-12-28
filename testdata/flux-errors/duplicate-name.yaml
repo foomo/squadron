@@ -1,0 +1,12 @@
+version: '2.3'
+squadron:
+  a:
+    u:
+      name: app
+      chart:
+        name: oci://ghcr.io/example/charts/u
+  b:
+    u:
+      name: app
+      chart:
+        name: oci://ghcr.io/example/charts/u
